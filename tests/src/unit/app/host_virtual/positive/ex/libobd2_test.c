@@ -24,7 +24,8 @@
 /* ============================================ GLOBAL VARIABLES =========================================== */
 /* ======================================= LOCAL FUNCTION DECLARATIONS ===================================== */
 extern const libobd2_service_t libobd2Services[OBD2_MAX_NUM_SERVICES];
-extern bool LibOBD2_IsPidSupportedByEcu(uint8_t sid, uint8_t pid);
+extern bool LibOBD2_IsPidSupportedByEcu(obd_ctx_t *ctx, uint8_t sid, uint8_t pid);
+extern bool LibOBD2_IsSidSupportedByEcu(obd_ctx_t *ctx, uint8_t sid);
 extern obd_status_t LibOBD2_DispatchSid(obd_ctx_t* ctx, const libobd2_service_t *libobd2Service, libobd2_data_t* response, size_t respCap, size_t * respLen);
 
 /* ======================================== LOCAL FUNCTION DEFINITIONS ===================================== */
@@ -59,7 +60,7 @@ void test_pos_ex_LIBOBD2_Init_0(void)
     (void)APPFX_QueueEcuFrame(APPFX_INIT_CONNECT_END + APPFX_REQ_DURATION(2u), pidsResp, sizeof(pidsResp));
 
     /* 1. */
-    APPFX_SetEcuSupportsAll(false);
+    APPFX_SetEcuSupportsAll(&appFx.ctx, false);
     appFx.ctx.connectionStatus = false;
     UART_TRACE_Begin("test_pos_ex_LIBOBD2_Init_0.vcd");
     status = LibOBD2_Init(&appFx.ctx);
@@ -79,12 +80,12 @@ void test_pos_ex_LIBOBD2_Init_0(void)
 
     /* 5. */
     TEST_ASSERT_TRUE(appFx.ctx.connectionStatus);
-    TEST_ASSERT_TRUE(LibOBD2_IsSidSupportedByEcu(SID_SHOW_CURRENT_DATA));
-    TEST_ASSERT_TRUE(LibOBD2_IsLibobd2SidSupported(OBD_GET_COOLANT_TEMP));
-    TEST_ASSERT_FALSE(LibOBD2_IsSidSupportedByEcu(SID_SHOW_FREEZE_FRAME_DATA));
-    TEST_ASSERT_FALSE(LibOBD2_IsSidSupportedByEcu(SID_CONTROL_ONBOARD_SYSTEM));
-    TEST_ASSERT_FALSE(LibOBD2_IsSidSupportedByEcu(SID_REQUEST_VEHICLE_INFO));
-    TEST_ASSERT_FALSE(LibOBD2_IsLibobd2SidSupported(OBD_GET_VIN));
+    TEST_ASSERT_TRUE(LibOBD2_IsSidSupportedByEcu(&appFx.ctx, SID_SHOW_CURRENT_DATA));
+    TEST_ASSERT_TRUE(LibOBD2_IsLibobd2SidSupported(&appFx.ctx, OBD_GET_COOLANT_TEMP));
+    TEST_ASSERT_FALSE(LibOBD2_IsSidSupportedByEcu(&appFx.ctx, SID_SHOW_FREEZE_FRAME_DATA));
+    TEST_ASSERT_FALSE(LibOBD2_IsSidSupportedByEcu(&appFx.ctx, SID_CONTROL_ONBOARD_SYSTEM));
+    TEST_ASSERT_FALSE(LibOBD2_IsSidSupportedByEcu(&appFx.ctx, SID_REQUEST_VEHICLE_INFO));
+    TEST_ASSERT_FALSE(LibOBD2_IsLibobd2SidSupported(&appFx.ctx, OBD_GET_VIN));
 }
 
 /******************************************************************
@@ -302,7 +303,7 @@ void test_pos_ex_LIBOBD2_ReadSupportedPids_0(void)
     APPFX_EcuAnswer(&ecu, 0x09u, 0x00u, pids09_00, sizeof(pids09_00));
     link = APPFX_EcuLink(&ecu);
     ctx  = (obd_ctx_t){ .pDataLink = &link };
-    APPFX_SetEcuSupportsAll(true);
+    APPFX_SetEcuSupportsAll(&ctx, true);
 
     /* 2. */
     status = LibOBD2_ReadSupportedPids(&ctx);
@@ -318,35 +319,35 @@ void test_pos_ex_LIBOBD2_ReadSupportedPids_0(void)
     }
 
     /* 3. */
-    TEST_ASSERT_TRUE(LibOBD2_IsSidSupportedByEcu(SID_SHOW_CURRENT_DATA));
-    TEST_ASSERT_TRUE(LibOBD2_IsSidSupportedByEcu(SID_REQUEST_VEHICLE_INFO));
-    TEST_ASSERT_TRUE(LibOBD2_IsSidSupportedByEcu(SID_TEST_RESULTS_OTHER));
-    TEST_ASSERT_FALSE(LibOBD2_IsSidSupportedByEcu(SID_SHOW_FREEZE_FRAME_DATA));
-    TEST_ASSERT_FALSE(LibOBD2_IsSidSupportedByEcu(SID_TEST_RESULTS_O2_SENSORS));
-    TEST_ASSERT_FALSE(LibOBD2_IsSidSupportedByEcu(SID_CONTROL_ONBOARD_SYSTEM));
-    TEST_ASSERT_TRUE(LibOBD2_IsSidSupportedByEcu(SID_SHOW_STORED_DTCS));
-    TEST_ASSERT_TRUE(LibOBD2_IsSidSupportedByEcu(SID_CLEAR_DTCS));
+    TEST_ASSERT_TRUE(LibOBD2_IsSidSupportedByEcu(&ctx, SID_SHOW_CURRENT_DATA));
+    TEST_ASSERT_TRUE(LibOBD2_IsSidSupportedByEcu(&ctx, SID_REQUEST_VEHICLE_INFO));
+    TEST_ASSERT_TRUE(LibOBD2_IsSidSupportedByEcu(&ctx, SID_TEST_RESULTS_OTHER));
+    TEST_ASSERT_FALSE(LibOBD2_IsSidSupportedByEcu(&ctx, SID_SHOW_FREEZE_FRAME_DATA));
+    TEST_ASSERT_FALSE(LibOBD2_IsSidSupportedByEcu(&ctx, SID_TEST_RESULTS_O2_SENSORS));
+    TEST_ASSERT_FALSE(LibOBD2_IsSidSupportedByEcu(&ctx, SID_CONTROL_ONBOARD_SYSTEM));
+    TEST_ASSERT_TRUE(LibOBD2_IsSidSupportedByEcu(&ctx, SID_SHOW_STORED_DTCS));
+    TEST_ASSERT_TRUE(LibOBD2_IsSidSupportedByEcu(&ctx, SID_CLEAR_DTCS));
 
     /* 4. every $01 PID: supported exactly when listed */
     for (uint16_t pid = 0u; pid <= 0xFFu; pid++)
     {
         bool isListed = (NULL != memchr(supported01, (int)pid, sizeof(supported01)));
 
-        TEST_ASSERT_EQUAL_MESSAGE(isListed, LibOBD2_IsPidSupportedByEcu(0x01u, (uint8_t)pid), "$01 PID");
+        TEST_ASSERT_EQUAL_MESSAGE(isListed, LibOBD2_IsPidSupportedByEcu(&ctx, 0x01u, (uint8_t)pid), "$01 PID");
         supportedCnt += isListed ? 1u : 0u;
     }
     TEST_ASSERT_EQUAL_size_t(sizeof(supported01), supportedCnt);
-    TEST_ASSERT_FALSE(LibOBD2_IsPidSupportedByEcu(0x02u, 0x00u));
-    TEST_ASSERT_TRUE(LibOBD2_IsPidSupportedByEcu(0x09u, 0x02u));
-    TEST_ASSERT_FALSE(LibOBD2_IsPidSupportedByEcu(0x09u, 0x03u));
-    TEST_ASSERT_TRUE(LibOBD2_IsPidSupportedByEcu(0x06u, 0x01u));
-    TEST_ASSERT_FALSE(LibOBD2_IsPidSupportedByEcu(SID_SHOW_STORED_DTCS, 0x00u)); /* no PIDs at all */
-    TEST_ASSERT_FALSE(LibOBD2_IsPidSupportedByEcu(0x06u, 0x02u));
+    TEST_ASSERT_FALSE(LibOBD2_IsPidSupportedByEcu(&ctx, 0x02u, 0x00u));
+    TEST_ASSERT_TRUE(LibOBD2_IsPidSupportedByEcu(&ctx, 0x09u, 0x02u));
+    TEST_ASSERT_FALSE(LibOBD2_IsPidSupportedByEcu(&ctx, 0x09u, 0x03u));
+    TEST_ASSERT_TRUE(LibOBD2_IsPidSupportedByEcu(&ctx, 0x06u, 0x01u));
+    TEST_ASSERT_FALSE(LibOBD2_IsPidSupportedByEcu(&ctx, SID_SHOW_STORED_DTCS, 0x00u)); /* no PIDs at all */
+    TEST_ASSERT_FALSE(LibOBD2_IsPidSupportedByEcu(&ctx, 0x06u, 0x02u));
 
     /* 5. */
-    TEST_ASSERT_TRUE(LibOBD2_IsLibobd2SidSupported(OBD_GET_VIN));
-    TEST_ASSERT_TRUE(LibOBD2_IsLibobd2SidSupported(OBD_GET_COOLANT_TEMP));
-    TEST_ASSERT_FALSE(LibOBD2_IsLibobd2SidSupported(OBD_GET_CALID));
+    TEST_ASSERT_TRUE(LibOBD2_IsLibobd2SidSupported(&ctx, OBD_GET_VIN));
+    TEST_ASSERT_TRUE(LibOBD2_IsLibobd2SidSupported(&ctx, OBD_GET_COOLANT_TEMP));
+    TEST_ASSERT_FALSE(LibOBD2_IsLibobd2SidSupported(&ctx, OBD_GET_CALID));
 }
 
 /******************************************************************
@@ -388,13 +389,13 @@ void test_pos_ex_LIBOBD2_ReadSupportedPids_1(void)
     TEST_ASSERT_NOT_EQUAL_HEX8(0x01u, ecu.reqs[8].sid);
 
     /* 3. */
-    TEST_ASSERT_TRUE(LibOBD2_IsPidSupportedByEcu(0x01u, 0x1Fu));
-    TEST_ASSERT_TRUE(LibOBD2_IsPidSupportedByEcu(0x01u, 0x20u));
-    TEST_ASSERT_TRUE(LibOBD2_IsPidSupportedByEcu(0x01u, 0x3Fu));
-    TEST_ASSERT_TRUE(LibOBD2_IsPidSupportedByEcu(0x01u, 0x40u));
-    TEST_ASSERT_TRUE(LibOBD2_IsPidSupportedByEcu(0x01u, 0xFFu));
-    TEST_ASSERT_FALSE(LibOBD2_IsPidSupportedByEcu(0x01u, 0x01u));
-    TEST_ASSERT_FALSE(LibOBD2_IsPidSupportedByEcu(0x01u, 0xFEu));
+    TEST_ASSERT_TRUE(LibOBD2_IsPidSupportedByEcu(&ctx, 0x01u, 0x1Fu));
+    TEST_ASSERT_TRUE(LibOBD2_IsPidSupportedByEcu(&ctx, 0x01u, 0x20u));
+    TEST_ASSERT_TRUE(LibOBD2_IsPidSupportedByEcu(&ctx, 0x01u, 0x3Fu));
+    TEST_ASSERT_TRUE(LibOBD2_IsPidSupportedByEcu(&ctx, 0x01u, 0x40u));
+    TEST_ASSERT_TRUE(LibOBD2_IsPidSupportedByEcu(&ctx, 0x01u, 0xFFu));
+    TEST_ASSERT_FALSE(LibOBD2_IsPidSupportedByEcu(&ctx, 0x01u, 0x01u));
+    TEST_ASSERT_FALSE(LibOBD2_IsPidSupportedByEcu(&ctx, 0x01u, 0xFEu));
 }
 
 /******************************************************************
@@ -429,7 +430,7 @@ void test_pos_ex_LIBOBD2_ReadSupportedPids_2(void)
     TEST_ASSERT_EQUAL_HEX16(OBD_STATUS_OK, status.timeout);
     for (uint8_t sid = SID_SHOW_CURRENT_DATA; sid <= SID_PERMANENT_DTCS; sid++)
     {
-        TEST_ASSERT_TRUE_MESSAGE(LibOBD2_IsSidSupportedByEcu(sid), "sid not supported by the simulator");
+        TEST_ASSERT_TRUE_MESSAGE(LibOBD2_IsSidSupportedByEcu(&ctx, sid), "sid not supported by the simulator");
     }
 
     /* 3. */
@@ -449,7 +450,7 @@ void test_pos_ex_LIBOBD2_ReadSupportedPids_2(void)
             char msg[48];
             (void)snprintf(msg, sizeof(msg), "service %u (sid %02X pid %02X) refused", (unsigned)obdSid,
                            service->serviceRequests[0].data.sid, service->serviceRequests[0].data.param[0]);
-            TEST_ASSERT_TRUE_MESSAGE(LibOBD2_IsLibobd2SidSupported((libobd2_sid_t)obdSid), msg);
+            TEST_ASSERT_TRUE_MESSAGE(LibOBD2_IsLibobd2SidSupported(&ctx, (libobd2_sid_t)obdSid), msg);
             checkedCnt++;
         }
     }

@@ -17,6 +17,8 @@ static obd_timing_ops_t  unusedTmrOps;
 static obd_uart_ops_t    unusedUartOps;
 static virtTmrCtx_t      unusedTimer;
 static virtUartLinkCtx_t unusedUart;
+static obd_uart_if_t     unusedUartIf = { .pUartOps = &unusedUartOps, .pUartHandle = &unusedUart };
+static obd_tmr_if_t      unusedTmrIf  = { .pTimingOps = &unusedTmrOps, .pTimingHandle = &unusedTimer };
 
 /* ============================================ GLOBAL VARIABLES =========================================== */
 appFixture_t appFx;
@@ -25,10 +27,6 @@ const uint8_t appFxVin[APPFX_VIN_MSG_CNT * 4u] = { 0x00, 0x00, 0x00, '1', 'H', '
                                                    '6', '3', '3', 'A', '0', '0', '4', '3', '5', '2' };
 
 /* ======================================= LOCAL FUNCTION DECLARATIONS ===================================== */
-/* What LibOBD2_Init learnt about the ECU (libobd2.c) */
-extern uint32_t supportedPids[MAX_NUM_OF_ECUS][MAX_NUM_OF_SIDS_WITH_PIDS][LIBOBD2_PID_RANGES];
-extern bool supportedSids[MAX_NUM_OF_ECUS][MAX_NUM_OF_SIDS_WITH_PIDS];
-
 extern uint8_t ISO9141_ComputeChecksum(const header_t *header, const obd_data_t *data, size_t dataLen);
 
 static obd_tmr_status_t keepTimer(void *pHandle);
@@ -73,7 +71,7 @@ static bool keepLine(void *handle)
 /* send_request of the scripted ECU: records the request */
 static obd_status_t scriptedSend(dataLink_if_t *pDataLink, const obd_data_t *req, size_t dataLen)
 {
-    appFxScriptedEcu_t *ecu = (appFxScriptedEcu_t *)pDataLink->pProtocolCtx;
+    appFxScriptedEcu_t *ecu = (appFxScriptedEcu_t *)pDataLink->pDlHandle;
     obd_status_t status = {0};
 
     TEST_ASSERT_TRUE_MESSAGE(ecu->reqCnt < APPFX_ECU_MAX_REQS, "scripted ECU: too many requests");
@@ -88,7 +86,7 @@ static obd_status_t scriptedSend(dataLink_if_t *pDataLink, const obd_data_t *req
 /* recv_response of the scripted ECU: the scripted answer to the last request, else a P2 max timeout */
 static obd_status_t scriptedRecv(dataLink_if_t *pDataLink, obd_data_t *resp, size_t *dataLen)
 {
-    const appFxScriptedEcu_t *ecu = (const appFxScriptedEcu_t *)pDataLink->pProtocolCtx;
+    const appFxScriptedEcu_t *ecu = (const appFxScriptedEcu_t *)pDataLink->pDlHandle;
     const ecu_libobd2_service_t *simAnswer = NULL;
     const obd_data_t *req = NULL;
     obd_status_t status = { .timeout = OBD_ERR_COMM_P2_TIMEOUT_MAX_TESTER_ECU,
@@ -142,29 +140,29 @@ void APPFX_SetUpLine(void)
     TEST_ASSERT_TRUE(UART_Init(&appFx.uart));
 
     appFx.proto = (iso9141_ctx_t){ .header = header_tester, .kb1 = 0x08u, .kb2 = 0x08u };
+    appFx.uartIf = (obd_uart_if_t){ .pUartOps = &uartOps, .pUartHandle = &appFx.uart };
+    appFx.tmrIf  = (obd_tmr_if_t){ .pTimingOps = &tmrOps, .pTimingHandle = &appFx.timer };
     appFx.link  = (dataLink_if_t)
     {
-        .pProtocolCtx     = &appFx.proto,
-        .pTimingOps       = &tmrOps,
-        .pTimingHandle    = &appFx.timer,
-        .pUartOps         = &uartOps,
-        .pTransportHandle = &appFx.uart,
+        .pDlHandle        = &appFx.proto,
+        .pUart            = &appFx.uartIf,
+        .pTmr             = &appFx.tmrIf,
         .connect          = ISO9141_Connect,
         .send_request     = ISO9141_SendRequest,
         .recv_response    = ISO9141_RecvResponse,
     };
     appFx.ctx = (obd_ctx_t){ .pDataLink = &appFx.link, .connectionStatus = true };
-    APPFX_SetEcuSupportsAll(true);
+    APPFX_SetEcuSupportsAll(&appFx.ctx, true);
 }
 
-void APPFX_SetEcuSupportsAll(bool isSupported)
+void APPFX_SetEcuSupportsAll(obd_ctx_t *ctx, bool isSupported)
 {
     for (size_t slot = 0u; slot < MAX_NUM_OF_SIDS_WITH_PIDS; slot++)
     {
-        supportedSids[0][slot] = isSupported;
+        ctx->supportedSids[0][slot] = isSupported;
         for (size_t range = 0u; range < LIBOBD2_PID_RANGES; range++)
         {
-            supportedPids[0][slot][range] = isSupported ? 0xFFFFFFFFu : 0u;
+            ctx->supportedPids[0][slot][range] = isSupported ? 0xFFFFFFFFu : 0u;
         }
     }
 }
@@ -186,19 +184,19 @@ bool APPFX_HasEarlyChecksum(const uint8_t *data, size_t dataLen)
 
 obd_ctx_t APPFX_ConnectedCtx(dataLink_if_t *link)
 {
-    APPFX_SetEcuSupportsAll(true);
-    return (obd_ctx_t){ .pDataLink = link, .connectionStatus = true };
+    obd_ctx_t ctx = { .pDataLink = link, .connectionStatus = true };
+
+    APPFX_SetEcuSupportsAll(&ctx, true);
+    return ctx;
 }
 
 dataLink_if_t APPFX_MockLink(void *ctx, dl_send_request_t send, dl_recv_response_t recv)
 {
     return (dataLink_if_t)
     {
-        .pProtocolCtx     = ctx,
-        .pTimingOps       = &unusedTmrOps,
-        .pTimingHandle    = &unusedTimer,
-        .pUartOps         = &unusedUartOps,
-        .pTransportHandle = &unusedUart,
+        .pDlHandle        = ctx,
+        .pUart            = &unusedUartIf,
+        .pTmr             = &unusedTmrIf,
         .send_request     = send,
         .recv_response    = recv,
     };

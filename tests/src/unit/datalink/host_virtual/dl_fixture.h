@@ -38,6 +38,8 @@ typedef struct
     virtTmrCtx_t      timer;
     virtUartLinkCtx_t uart;
     iso9141_ctx_t     proto;
+    obd_uart_if_t     uartIf;
+    obd_tmr_if_t      tmrIf;
     dataLink_if_t     link;
 
     /* What went through dlFxUartOps.send_pulse / switch_mode (DLFX_SetUpConnectedLine only) */

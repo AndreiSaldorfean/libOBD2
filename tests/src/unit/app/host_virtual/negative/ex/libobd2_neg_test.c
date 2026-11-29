@@ -21,7 +21,8 @@
 /* ============================================ LOCAL VARIABLES ============================================ */
 /* ============================================ GLOBAL VARIABLES =========================================== */
 /* ======================================= LOCAL FUNCTION DECLARATIONS ===================================== */
-extern bool LibOBD2_IsPidSupportedByEcu(uint8_t sid, uint8_t pid);
+extern bool LibOBD2_IsPidSupportedByEcu(obd_ctx_t *ctx, uint8_t sid, uint8_t pid);
+extern bool LibOBD2_IsSidSupportedByEcu(obd_ctx_t *ctx, uint8_t sid);
 extern obd_status_t LibOBD2_DecodeResponse(const libobd2_data_t *request, const libobd2_data_t *buffer, size_t bufferLen, uint8_t *response, size_t* responseLen);
 
 /* ======================================== LOCAL FUNCTION DEFINITIONS ===================================== */
@@ -603,8 +604,8 @@ void test_neg_ex_LIBOBD2_RequestService_14(void)
     /* 2. */
     status = LibOBD2_ReadSupportedPids(&ctx);
     TEST_ASSERT_EQUAL_HEX16(OBD_STATUS_OK, status.response);
-    TEST_ASSERT_FALSE(LibOBD2_IsSidSupportedByEcu(SID_REQUEST_VEHICLE_INFO));
-    TEST_ASSERT_FALSE(LibOBD2_IsPidSupportedByEcu(SID_REQUEST_VEHICLE_INFO, 0x00u));
+    TEST_ASSERT_FALSE(LibOBD2_IsSidSupportedByEcu(&ctx, SID_REQUEST_VEHICLE_INFO));
+    TEST_ASSERT_FALSE(LibOBD2_IsPidSupportedByEcu(&ctx, SID_REQUEST_VEHICLE_INFO, 0x00u));
     ctx.connectionStatus = true;
     reqCnt = ecu.reqCnt;
 
@@ -645,11 +646,11 @@ void test_neg_ex_LIBOBD2_ReadSupportedPids_0(void)
     for (size_t idx = 0u; idx < (sizeof(answers) / sizeof(answers[0])); idx++)
     {
         /* 1. */
-        APPFX_SetEcuSupportsAll(true);
         APPFX_EcuReset(&ecu);
         APPFX_EcuAnswer(&ecu, 0x01u, 0x00u, answers[idx], answerLens[idx]);
         link = APPFX_EcuLink(&ecu);
         ctx  = (obd_ctx_t){ .pDataLink = &link };
+        APPFX_SetEcuSupportsAll(&ctx, true);
 
         /* 2. */
         status = LibOBD2_ReadSupportedPids(&ctx);
@@ -657,9 +658,9 @@ void test_neg_ex_LIBOBD2_ReadSupportedPids_0(void)
         TEST_ASSERT_EQUAL_size_t(1u, ecu.reqCnt);
 
         /* 3. */
-        TEST_ASSERT_FALSE(LibOBD2_IsSidSupportedByEcu(SID_SHOW_CURRENT_DATA));
-        TEST_ASSERT_FALSE(LibOBD2_IsPidSupportedByEcu(SID_SHOW_CURRENT_DATA, 0x00u));
-        TEST_ASSERT_FALSE(LibOBD2_IsPidSupportedByEcu(SID_SHOW_CURRENT_DATA, 0x01u));
+        TEST_ASSERT_FALSE(LibOBD2_IsSidSupportedByEcu(&ctx, SID_SHOW_CURRENT_DATA));
+        TEST_ASSERT_FALSE(LibOBD2_IsPidSupportedByEcu(&ctx, SID_SHOW_CURRENT_DATA, 0x00u));
+        TEST_ASSERT_FALSE(LibOBD2_IsPidSupportedByEcu(&ctx, SID_SHOW_CURRENT_DATA, 0x01u));
     }
 }
 
@@ -726,10 +727,10 @@ void test_neg_ex_LIBOBD2_ReadSupportedPids_2(void)
     TEST_ASSERT_EQUAL_HEX8(SID_REQUEST_VEHICLE_INFO, ecu.reqs[ecu.reqCnt - 1u].sid);
 
     /* 3. */
-    TEST_ASSERT_TRUE(LibOBD2_IsPidSupportedByEcu(SID_SHOW_CURRENT_DATA, 0x01u));
-    TEST_ASSERT_TRUE(LibOBD2_IsPidSupportedByEcu(SID_SHOW_CURRENT_DATA, 0x20u));
-    TEST_ASSERT_FALSE(LibOBD2_IsPidSupportedByEcu(SID_SHOW_CURRENT_DATA, 0x21u));
-    TEST_ASSERT_TRUE(LibOBD2_IsPidSupportedByEcu(SID_REQUEST_VEHICLE_INFO, 0x01u));
+    TEST_ASSERT_TRUE(LibOBD2_IsPidSupportedByEcu(&ctx, SID_SHOW_CURRENT_DATA, 0x01u));
+    TEST_ASSERT_TRUE(LibOBD2_IsPidSupportedByEcu(&ctx, SID_SHOW_CURRENT_DATA, 0x20u));
+    TEST_ASSERT_FALSE(LibOBD2_IsPidSupportedByEcu(&ctx, SID_SHOW_CURRENT_DATA, 0x21u));
+    TEST_ASSERT_TRUE(LibOBD2_IsPidSupportedByEcu(&ctx, SID_REQUEST_VEHICLE_INFO, 0x01u));
 }
 
 /******************************************************************
@@ -768,20 +769,20 @@ void test_neg_ex_LIBOBD2_ReadSupportedPids_3(void)
         const obd_status_t expected = sendFailed ? sendFails[idx] : recvFails[idx];
 
         /* 1. - 3. */
-        APPFX_SetEcuSupportsAll(true);
         APPFX_EcuReset(&ecu);
         ecu.sendStatus    = sendFails[idx];
         ecu.silentStatus  = recvFails[idx];
         ecu.customSilence = true;
         link = APPFX_EcuLink(&ecu);
         ctx  = (obd_ctx_t){ .pDataLink = &link };
+        APPFX_SetEcuSupportsAll(&ctx, true);
 
         /* 4. */
         status = LibOBD2_ReadSupportedPids(&ctx);
         TEST_ASSERT_EQUAL_HEX16(expected.response, status.response);
         TEST_ASSERT_EQUAL_HEX16(expected.timeout, status.timeout);
         TEST_ASSERT_EQUAL_size_t(1u, ecu.reqCnt);
-        TEST_ASSERT_FALSE(LibOBD2_IsSidSupportedByEcu(SID_SHOW_CURRENT_DATA));
+        TEST_ASSERT_FALSE(LibOBD2_IsSidSupportedByEcu(&ctx, SID_SHOW_CURRENT_DATA));
     }
 }
 
@@ -820,10 +821,10 @@ void test_neg_ex_LIBOBD2_ReadSupportedPids_4(void)
     TEST_ASSERT_EQUAL_HEX16(OBD_STATUS_OK, status.timeout);
 
     /* 3. */
-    TEST_ASSERT_TRUE(LibOBD2_IsSidSupportedByEcu(SID_SHOW_CURRENT_DATA));
-    TEST_ASSERT_TRUE(LibOBD2_IsSidSupportedByEcu(SID_REQUEST_VEHICLE_INFO));
-    TEST_ASSERT_FALSE(LibOBD2_IsSidSupportedByEcu(SID_SHOW_FREEZE_FRAME_DATA));
-    TEST_ASSERT_FALSE(LibOBD2_IsSidSupportedByEcu(SID_TEST_RESULTS_O2_SENSORS));
-    TEST_ASSERT_FALSE(LibOBD2_IsSidSupportedByEcu(SID_TEST_RESULTS_OTHER));
-    TEST_ASSERT_FALSE(LibOBD2_IsSidSupportedByEcu(SID_CONTROL_ONBOARD_SYSTEM));
+    TEST_ASSERT_TRUE(LibOBD2_IsSidSupportedByEcu(&ctx, SID_SHOW_CURRENT_DATA));
+    TEST_ASSERT_TRUE(LibOBD2_IsSidSupportedByEcu(&ctx, SID_REQUEST_VEHICLE_INFO));
+    TEST_ASSERT_FALSE(LibOBD2_IsSidSupportedByEcu(&ctx, SID_SHOW_FREEZE_FRAME_DATA));
+    TEST_ASSERT_FALSE(LibOBD2_IsSidSupportedByEcu(&ctx, SID_TEST_RESULTS_O2_SENSORS));
+    TEST_ASSERT_FALSE(LibOBD2_IsSidSupportedByEcu(&ctx, SID_TEST_RESULTS_OTHER));
+    TEST_ASSERT_FALSE(LibOBD2_IsSidSupportedByEcu(&ctx, SID_CONTROL_ONBOARD_SYSTEM));
 }

@@ -43,6 +43,8 @@ typedef struct
     virtTmrCtx_t      timer;
     virtUartLinkCtx_t uart;
     iso9141_ctx_t     proto;
+    obd_uart_if_t     uartIf;
+    obd_tmr_if_t      tmrIf;
     dataLink_if_t     link;
     obd_ctx_t         ctx;
 } appFixture_t;
@@ -88,7 +90,7 @@ extern const uint8_t appFxVin[APPFX_VIN_MSG_CNT * 4u];
 void APPFX_SetUpLine(void);
 
 /* Sets what LibOBD2_Init would have learnt: every sid with PIDs and every PID supported, or none */
-void APPFX_SetEcuSupportsAll(bool isSupported);
+void APPFX_SetEcuSupportsAll(obd_ctx_t *ctx, bool isSupported);
 
 /* For mock-link tests: a context on 'link' that counts as initialised, with an ECU supporting every
  * sid and PID (APPFX_SetEcuSupportsAll) */
@@ -98,7 +100,7 @@ obd_ctx_t APPFX_ConnectedCtx(dataLink_if_t *link);
  * bytes before it: a receiver that frames by checksum ends the frame there (PROPERTY_TESTS.md, F1) */
 bool APPFX_HasEarlyChecksum(const uint8_t *data, size_t dataLen);
 
-/* A data link whose send/recv are test doubles: 'ctx' becomes pProtocolCtx, and the driver pointers are
+/* A data link whose send/recv are test doubles: 'ctx' becomes pDlHandle, and the driver pointers are
  * set to placeholders the doubles never use (DL_ValidateLink rejects a link without them). */
 dataLink_if_t APPFX_MockLink(void *ctx, dl_send_request_t send, dl_recv_response_t recv);
 

@@ -86,11 +86,11 @@ static obd_status_t mock_send_ok(dataLink_if_t *self, const obd_data_t *serviceR
  * Mock transport: replays a canned SID $09 (Request Vehicle Information)
  * exchange for PID $02 (VIN) — first the message-count response, then one
  * response per VIN_CHUNK_SIZE-byte chunk — driven from a vinMockState_t
- * stashed in self->pProtocolCtx.
+ * stashed in self->pDlHandle.
  * -------------------------------------------------------------------------- */
 static obd_status_t mock_recv_vin(dataLink_if_t *self, obd_data_t *resp, size_t *dataLen)
 {
-    vinMockState_t *state = (vinMockState_t *)self->pProtocolCtx;
+    vinMockState_t *state = (vinMockState_t *)self->pDlHandle;
     obd_status_t status = {0};
 
     memset(resp, 0, sizeof(*resp));

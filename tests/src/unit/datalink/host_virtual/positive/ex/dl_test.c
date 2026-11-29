@@ -238,9 +238,12 @@ void test_pos_ex_DL_SendRequest_0(void)
 void test_pos_ex_DL_TimeSample_0(void)
 {
     dataLink_if_t other = {0};
+    obd_tmr_if_t otherTmr = {0};
 
     DLFX_SetUpConnectedLine();
-    other = dlFx.link;
+    otherTmr   = dlFx.tmrIf; /* same timing ops and clock, its own P2 start */
+    other      = dlFx.link;
+    other.pTmr = &otherTmr;
 
     /* 1. */
     TEST_ASSERT_EQUAL_HEX16(OBD_STATUS_OK, DL_StartTimeout(&dlFx.link, P2_TIME_MAX).response);
@@ -250,8 +253,8 @@ void test_pos_ex_DL_TimeSample_0(void)
     TEST_ASSERT_EQUAL_HEX16(OBD_STATUS_OK, DL_StartTimeout(&other, P2_TIME_MAX).response);
 
     /* 3. */
-    TEST_ASSERT_EQUAL_UINT32(0u, dlFx.link.timeSample);
-    TEST_ASSERT_EQUAL_UINT32(100u, other.timeSample);
+    TEST_ASSERT_EQUAL_UINT32(0u, dlFx.link.pTmr->timeSample);
+    TEST_ASSERT_EQUAL_UINT32(100u, other.pTmr->timeSample);
 }
 
 /******************************************************************
