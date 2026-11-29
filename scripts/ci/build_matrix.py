@@ -29,7 +29,7 @@ OUT = ROOT / "builds" / "ci"
 # compile + link it with gcc and arm-none-eabi-gcc.
 # Supported combinations per port:
 #   host_virtual: library + unit tests (the tests are run by scripts/ci/unit_tests.sh)
-#   host_serial:  library + obd2_reader example (no unit tests by design)
+#   host_serial:  library + obd2_reader example + port conformance tests (built only: they need a car)
 #   stm32f4:      library (FreeRTOS + tracing) + example + tests (flash, ram)
 #   stm32g4:      library (tracing) + example + tests (flash)
 CELLS = {
@@ -39,6 +39,8 @@ CELLS = {
     "host_virtual-tests-Release":     ("tests",   "host_virtual", "flash", "Release", []),
     "host_serial-example-Debug":      ("example", "host_serial",  "flash", "Debug",   []),
     "host_serial-example-Release":    ("example", "host_serial",  "flash", "Release", []),
+    "host_serial-tests-Debug":        ("tests",   "host_serial",  "flash", "Debug",   []),
+    "host_serial-tests-Release":      ("tests",   "host_serial",  "flash", "Release", []),
     "stm32f4-library-rtos-trace":     ("library", "stm32f4",      "flash", "Debug",   ["SPT_FREERTOS=ON", "SPT_TRACING=ON"]),
     "stm32f4-example-flash-Debug":    ("example", "stm32f4",      "flash", "Debug",   []),
     "stm32f4-example-flash-Release":  ("example", "stm32f4",      "flash", "Release", []),

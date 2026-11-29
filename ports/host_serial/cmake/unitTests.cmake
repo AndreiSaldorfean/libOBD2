@@ -1,3 +1,16 @@
-# host_serial drives a real K-line adapter, so it has no unit-test build.
-# The library is unit-tested on the virtual line: set "PLATFORM": "host_virtual" in build_config.json.
-message(FATAL_ERROR "PLATFORM=host_serial has no unit tests; use PLATFORM=host_virtual for the test build")
+# host_serial runs the unit tests on the x86 host against a real ECU (a car) through a USB K-line adapter
+# on $LIBOBD2_SERIAL_PORT (default /dev/ttyUSB0). The run stops before the first test without an adapter.
+set(TEST_USE_ECU OFF) # the car is the ECU
+set(TEST_ADD_BIN_POST_BUILD OFF)
+
+set(TEST_PLATFORM_SOURCES
+    "${CMAKE_SOURCE_DIR}/Unity/src/unity.c"
+    "${CMAKE_SOURCE_DIR}/src/unity_output_silent.c"
+)
+include("${CMAKE_SOURCE_DIR}/cmake/portConformanceSources.cmake")
+
+list(APPEND TEST_PLATFORM_DEFINES PLATFORM_HOST_SERIAL)
+
+# libserialport, used by the UART port (ports/host_serial/libobd2_uart_port.c)
+include("${CMAKE_SOURCE_DIR}/../ports/host_serial/cmake/libserialport.cmake")
+list(APPEND TEST_PLATFORM_LINK_LIBS serialport)
