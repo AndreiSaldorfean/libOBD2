@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **Breaking:** a data link takes its UART and its timer as two interfaces: `dataLink_if_t.pUart` is an `obd_uart_if_t` (`pUartOps`, `pUartHandle`), `dataLink_if_t.pTmr` an `obd_tmr_if_t` (`pTimingOps`, `pTimingHandle`), and the protocol context is `pDlHandle` (was `pProtocolCtx`). Replace `.pUartOps`, `.pTransportHandle`, `.pTimingOps`, `.pTimingHandle` and `.pProtocolCtx` with the two interface structs and `.pDlHandle` (see `examples/host_serial/src/main.c`).
+- **Breaking:** a data link takes its UART and its timer as two interfaces: `dataLink_if_t.pUart` is an `obd_uart_if_t` (`pUartOps`, `pUartHandle`), `dataLink_if_t.pTmr` an `obd_tmr_if_t` (`pTimingOps`, `pTimingHandle`), and the protocol context is `pDlHandle` (was `pProtocolCtx`). Replace `.pUartOps`, `.pTransportHandle`, `.pTimingOps`, `.pTimingHandle` and `.pProtocolCtx` with the two interface structs and `.pDlHandle` (see `examples/host_serial/src/main.c`). Give every data link its own `obd_tmr_if_t`: it holds the link's P2 start, so links sharing one also share that (the ops and the handle may be shared).
 - **Breaking:** the services and PIDs `LibOBD2_Init` finds supported are kept in the `obd_ctx_t` (`supportedSids`, `supportedPids`) instead of library globals, so each context remembers its own ECU.
 
 ### Removed
