@@ -10,7 +10,6 @@ endif()
 
 # Platform unit-test customization entrypoint.
 set(TEST_EXECUTABLE_SUFFIX "")
-set(TEST_USE_LEGACY_SOURCES ON)
 set(TEST_USE_ECU ON)
 set(TEST_ADD_BIN_POST_BUILD OFF)
 set(TEST_PLATFORM_SOURCES "")
@@ -42,11 +41,6 @@ file(GLOB SOURCES
     "${CMAKE_SOURCE_DIR}/Unity/src/unity.c"
     "${CMAKE_SOURCE_DIR}/src/*.c"
     "${CMAKE_SOURCE_DIR}/src/main.c"
-    "${CMAKE_SOURCE_DIR}/src/unit/modules/app/*.c"
-    "${CMAKE_SOURCE_DIR}/src/unit/modules/datalink/common/*.c"
-    "${CMAKE_SOURCE_DIR}/src/unit/modules/datalink/specific/iso9141/*.c"
-    "${CMAKE_SOURCE_DIR}/src/unit/modules/datalink/specific/kwp2000/*.c"
-    "${CMAKE_SOURCE_DIR}/src/unit/ports/${PLATFORM}/*.c"
     "${CMAKE_SOURCE_DIR}/src/ports/${PLATFORM}/*.c"
     "${CMAKE_SOURCE_DIR}/src/os/*.c"
     "${CMAKE_SOURCE_DIR}/../ports/${PLATFORM}/startup/*.c"
@@ -76,16 +70,10 @@ target_include_directories(${PROJECT_NAME}
     ../include/data_link/kwp/
     ../include/data_link/iso9141/
     ./src/
-    ./src/unit/modules/app/
-    ./src/unit/modules/datalink/common
-    ./src/unit/modules/datalink/specific/iso9141/
-    ./src/unit/modules/datalink/specific/kwp2000/
     ./src/test_vectors/
-    "./src/unit/ports/${PLATFORM}/"
     "./src/ports/${PLATFORM}/"
     ./src/os/
     ./Unity/src/
-    ./theft/inc/
     ${TEST_PLATFORM_INCLUDES}
 )
 
