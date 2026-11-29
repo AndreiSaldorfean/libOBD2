@@ -91,17 +91,14 @@ typedef obd_status_t (*dl_recv_response_t)(dataLink_if_t *pDataLink, obd_data_t 
 
 struct dataLink_if
 {
+    /* Protocol-specific context (e.g., kwp_ctx_t) */
+    void *pDlHandle;
+
     /* Uart layer */
-    obd_uart_ops_t *pUartOps;
-    void *pTransportHandle;
+    obd_uart_if_t *pUart;
 
     /* Timing layer */
-    obd_timing_ops_t *pTimingOps;
-    void *pTimingHandle;
-    uint32_t timeSample; /* start of the running P2 window, set by DL_StartTimeout */
-
-    /* Protocol-specific context (e.g., kwp_ctx_t) */
-    void *pProtocolCtx;
+    obd_tmr_if_t *pTmr;
 
     /* Data link operations */
     dl_connect_t connect;

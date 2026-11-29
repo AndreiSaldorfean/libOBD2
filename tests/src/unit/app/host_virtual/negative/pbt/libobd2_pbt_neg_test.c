@@ -93,7 +93,7 @@ static obd_status_t mock_send_fail(dataLink_if_t *self, const obd_data_t *servic
 {
     (void)serviceRequests;
     (void)dataLen;
-    uint16_t *errCode = (uint16_t *)self->pProtocolCtx;
+    uint16_t *errCode = (uint16_t *)self->pDlHandle;
     obd_status_t status = {0};
     status.response = *errCode;
     return status;

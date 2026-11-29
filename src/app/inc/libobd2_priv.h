@@ -21,6 +21,6 @@
 /* ======================================= EXTERN GLOBAL VARIABLES ========================================= */
 /* =============================================== MODULE API ============================================== */
 obd_status_t LibOBD2_ReadSupportedPids(obd_ctx_t *ctx);
-bool LibOBD2_IsLibobd2SidSupported(libobd2_sid_t libobd2Sid);
+bool LibOBD2_IsLibobd2SidSupported(obd_ctx_t *ctx, libobd2_sid_t libobd2Sid);
 
 #endif /* LIBOBD2_PRIV_H */

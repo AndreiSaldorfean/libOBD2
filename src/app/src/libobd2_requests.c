@@ -487,7 +487,7 @@ OBD2_STATIC obd_status_t LibOBD2_RequestService_Validate(obd_ctx_t *ctx, libobd2
         status.response = OBD_ERR_NOT_INITIALIZED;
     }
     // Allow only sids and pids supported by the ecu
-    else if (!LibOBD2_IsLibobd2SidSupported(obdSid))
+    else if (!LibOBD2_IsLibobd2SidSupported(ctx, obdSid))
     {
         status.response = OBD_SRV_NOT_SUPPORTED_BY_ECU;
     }

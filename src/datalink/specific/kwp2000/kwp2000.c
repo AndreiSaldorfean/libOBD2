@@ -168,7 +168,7 @@ exit:
 
 OBD2_STATIC void KWP_IdleBasedOnConnStatus(dataLink_if_t *self)
 {
-    kwp_ctx_t *ctx = (kwp_ctx_t *)self->pProtocolCtx;
+    kwp_ctx_t *ctx = (kwp_ctx_t *)self->pDlHandle;
 
     if (!ctx->conStatus.bits.POR)
     {
@@ -216,7 +216,7 @@ OBD2_STATIC obd_status_t KWP_SRV_StartCommunication(dataLink_if_t *self)
     /* Not implemented yet: report it, so a link where no ECU answered is not taken as connected */
     obd_status_t status = { .response = OBD_NOT_SUPPORTED };
     #if 0 /* TODO: Fix logic and addapt to new library structure */
-    kwp_ctx_t *ctx = (kwp_ctx_t *)self->pProtocolCtx;
+    kwp_ctx_t *ctx = (kwp_ctx_t *)self->pDlHandle;
     uint8_t aMessage[256] = {0};
     size_t msgLen = 0;
 
@@ -338,7 +338,7 @@ OBD2_STATIC obd_status_t KWP_FastInit(dataLink_if_t *self)
 /* ================================================ MODULE API ============================================= */
 obd_status_t KWP_Connect(dataLink_if_t *self, uint8_t* protocol)
 {
-    kwp_ctx_t *ctx = (kwp_ctx_t *)(self->pProtocolCtx);
+    kwp_ctx_t *ctx = (kwp_ctx_t *)(self->pDlHandle);
     obd_status_t status = {0};
     memset(ctx, 0, sizeof(kwp_ctx_t));
 
@@ -360,7 +360,7 @@ exit:
 
 obd_status_t KWP_SendRequest(dataLink_if_t *self, const obd_data_t *serviceRequests, size_t dataLen)
 {
-    kwp_ctx_t ctx = *(kwp_ctx_t *)(self->pProtocolCtx);
+    kwp_ctx_t ctx = *(kwp_ctx_t *)(self->pDlHandle);
     uint8_t aSentMsg[256] = {0};
     obd_status_t status;
     size_t len = 0;

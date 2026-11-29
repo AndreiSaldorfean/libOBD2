@@ -262,7 +262,7 @@ static enum theft_trial_res propSendRequestOnWire(struct theft *t, void *arg)
         prevAt = ev.timeReceived;
     }
     /* P2 starts once the last byte (and its P4) is out */
-    return ((dlFx.link.timeSample == (prevAt + P4_TIME_MIN)) && dlFx.timer.timeoutStarted)
+    return ((dlFx.link.pTmr->timeSample == (prevAt + P4_TIME_MIN)) && dlFx.timer.timeoutStarted)
          ? THEFT_TRIAL_PASS : THEFT_TRIAL_FAIL;
 }
 

@@ -39,6 +39,12 @@ typedef struct
     void (*switch_mode)(void *handle, uint8_t mode);
 } obd_uart_ops_t;
 
+typedef struct
+{
+    obd_uart_ops_t *pUartOps;
+    void *pUartHandle;
+} obd_uart_if_t;
+
 /* ======================================= EXTERN GLOBAL VARIABLES ========================================= */
 
 #endif /* TRANSPORT_IF_H */

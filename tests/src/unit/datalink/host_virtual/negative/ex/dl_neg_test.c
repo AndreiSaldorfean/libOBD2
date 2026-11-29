@@ -14,7 +14,7 @@
 #include <stdint.h>
 
 /* ================================================= MACROS ================================================ */
-#define LINK_PTRS 4u /* driver pointers of a data link: uart ops, transport, timing ops, timing handle */
+#define LINK_PTRS 6u /* driver pointers of a data link: uart if, uart ops, uart handle, tmr if, timing ops, timing handle */
 
 /* ============================================ LOCAL VARIABLES ============================================ */
 /* timer_init op that succeeds only on its first call (DL_Connect's own init) */
@@ -335,7 +335,7 @@ void test_neg_ex_DL_Connect_2(void)
 
     UART_TRACE_Begin("test_neg_ex_DL_Connect_2.vcd");
     DLFX_SetUpConnectedLine();
-    dlFx.link.pProtocolCtx  = &anyCtx;
+    dlFx.link.pDlHandle     = &anyCtx;
     dlFx.link.connect       = NULL;
     dlFx.link.send_request  = NULL;
     dlFx.link.recv_response = NULL;
@@ -364,7 +364,7 @@ void test_neg_ex_DL_Connect_2(void)
  *                refused with OBD_ERR_NULL_PTR before touching the line.
  * - steps:
  *     1. Connect/SendRequest/RecvResponse(NULL) -> OBD_ERR_NULL_PTR
- *     2. Same with a link whose pProtocolCtx is NULL
+ *     2. Same with a link whose pDlHandle is NULL
  *     3. The clock never moved
  ******************************************************************/
 void test_neg_ex_DL_Api_0(void)
@@ -379,7 +379,7 @@ void test_neg_ex_DL_Api_0(void)
 
     /* 2. */
     DLFX_SetUpConnectedLine();
-    dlFx.link.pProtocolCtx = NULL;
+    dlFx.link.pDlHandle = NULL;
     TEST_ASSERT_EQUAL_HEX16(OBD_ERR_NULL_PTR, DL_Connect(&dlFx.link).response);
     TEST_ASSERT_EQUAL_HEX16(OBD_ERR_NULL_PTR, DL_SendRequest(&dlFx.link, &data, 2u).response);
     TEST_ASSERT_EQUAL_HEX16(OBD_ERR_NULL_PTR, DL_RecvResponse(&dlFx.link, &data, &len).response);
@@ -417,11 +417,11 @@ void test_neg_ex_DL_Api_1(void)
 
 /******************************************************************
  * - brief:       A link missing a driver pointer is rejected
- * - description: Each of the four driver pointers is removed in turn;
+ * - description: Each of the six driver pointers is removed in turn;
  *                every DL entry point refuses the link with
  *                OBD_ERR_NULL_PTR before anything goes on the line.
  * - steps:
- *     1. Remove uart ops / transport / timing ops / timing handle
+ *     1. Remove uart if / uart ops / uart handle / tmr if / timing ops / timing handle
  *     2. Connect, SendRequest, RecvResponse -> OBD_ERR_NULL_PTR
  *     3. The clock never moved
  ******************************************************************/
@@ -437,10 +437,12 @@ void test_neg_ex_DL_Api_2(void)
         DLFX_SetUpConnectedLine();
         switch (missing)
         {
-            case 0u: dlFx.link.pUartOps         = NULL; break;
-            case 1u: dlFx.link.pTransportHandle = NULL; break;
-            case 2u: dlFx.link.pTimingOps       = NULL; break;
-            default: dlFx.link.pTimingHandle    = NULL; break;
+            case 0u: dlFx.link.pUart              = NULL; break;
+            case 1u: dlFx.link.pUart->pUartOps    = NULL; break;
+            case 2u: dlFx.link.pUart->pUartHandle = NULL; break;
+            case 3u: dlFx.link.pTmr               = NULL; break;
+            case 4u: dlFx.link.pTmr->pTimingOps   = NULL; break;
+            default: dlFx.link.pTmr->pTimingHandle = NULL; break;
         }
 
         /* 2. */

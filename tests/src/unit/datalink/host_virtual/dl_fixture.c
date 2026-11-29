@@ -69,13 +69,13 @@ void DLFX_SetUpConnectedLine(void)
     dlFx.pulseCnt = 0u;
     dlFx.modeCnt  = 0u;
 
+    dlFx.uartIf = (obd_uart_if_t){ .pUartOps = &dlFxUartOps, .pUartHandle = &dlFx.uart };
+    dlFx.tmrIf  = (obd_tmr_if_t){ .pTimingOps = &dlFxTmrOps, .pTimingHandle = &dlFx.timer };
     dlFx.link = (dataLink_if_t)
     {
-        .pProtocolCtx     = &dlFx.proto,
-        .pTimingOps       = &dlFxTmrOps,
-        .pTimingHandle    = &dlFx.timer,
-        .pUartOps         = &dlFxUartOps,
-        .pTransportHandle = &dlFx.uart,
+        .pDlHandle        = &dlFx.proto,
+        .pUart            = &dlFx.uartIf,
+        .pTmr             = &dlFx.tmrIf,
         .connect          = ISO9141_Connect,
         .send_request     = ISO9141_SendRequest,
         .recv_response    = ISO9141_RecvResponse,
@@ -87,13 +87,13 @@ void DLFX_SetUpLine(void)
     dlFx.timer = (virtTmrCtx_t){ .timeStep = DLFX_TIME_STEP };
     dlFx.uart  = (virtUartLinkCtx_t){ .tmrHandle = &dlFx.timer };
     dlFx.proto = (iso9141_ctx_t){ .header = header_tester, .protocol = ISO9141 };
+    dlFx.uartIf = (obd_uart_if_t){ .pUartOps = &uart_ops, .pUartHandle = &dlFx.uart };
+    dlFx.tmrIf  = (obd_tmr_if_t){ .pTimingOps = &tmr_ops, .pTimingHandle = &dlFx.timer };
     dlFx.link  = (dataLink_if_t)
     {
-        .pProtocolCtx     = &dlFx.proto,
-        .pTimingOps       = &tmr_ops,
-        .pTimingHandle    = &dlFx.timer,
-        .pUartOps         = &uart_ops,
-        .pTransportHandle = &dlFx.uart,
+        .pDlHandle        = &dlFx.proto,
+        .pUart            = &dlFx.uartIf,
+        .pTmr             = &dlFx.tmrIf,
     };
     dlFx.pulseCnt = 0u;
     dlFx.modeCnt  = 0u;
