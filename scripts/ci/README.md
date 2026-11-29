@@ -8,7 +8,7 @@ script that runs the same way on your machine:
 | --- | --- | --- |
 | `ci/build-matrix` | `python3 scripts/ci/build_matrix.py` | any port / app / build type in the matrix does not build |
 | `ci/unit-tests` | `scripts/ci/unit_tests.sh` | a host_virtual unit test fails, the binary crashes, or more tests are `IGNORE`d than `tests/ignored_baseline.txt` |
-| `ci/coverage` | `scripts/ci/coverage.sh` | line, branch or function coverage is below `tests/coverage_baseline.json` |
+| `ci/coverage` | `scripts/ci/coverage.sh` | line, branch or function coverage is below `tests/coverage_baseline.json`. **Suspended until #93**: it reports the totals and never fails (`COVERAGE_GATE=on` turns the check back on) |
 
 Outputs land in `builds/ci/` (logs, JUnit XML, coverage JSON) and `test_results/` (traces).
 
