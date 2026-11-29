@@ -20,11 +20,20 @@
 #endif
 #define LIBOBD2_CONTROL_DATA_LEN (5U) /* DATA_A..DATA_E of a $08 request / answer */
 
+/* NOTE: the library sends requests to a single ECU per context. Talking to several ECUs is possible
+ * with one context each; native support for several ECUs is planned. */
+#define MAX_NUM_OF_ECUS     (1)
+#define LIBOBD2_PID_RANGES  (8U)    /* bitmaps 0x00, 0x20, ... 0xE0 cover PIDs 0x01..0xFF */
+
 /* ======================================= TYPEDEFS, ENUMS, STRUCTS ======================================== */
 typedef struct
 {
     dataLink_if_t *pDataLink;
     bool connectionStatus;
+    /* Row = slot of the sid in pidSids, column = PID range (see LibOBD2_IsPidSupportedByEcu) */
+    uint32_t supportedPids[MAX_NUM_OF_ECUS][MAX_NUM_OF_SIDS_WITH_PIDS][LIBOBD2_PID_RANGES];
+    /* Row = slot of the sid in pidSids: true if the ECU answered its "PIDs supported [01-20]" */
+    bool supportedSids[MAX_NUM_OF_ECUS][MAX_NUM_OF_SIDS_WITH_PIDS]; /* TODO(#99): Optimize this to a single char instead of 6 bytes */
 } obd_ctx_t;
 
 /* Unit of a $05 test value (Annex C) */
@@ -94,12 +103,5 @@ obd_status_t LibOBD2_RequestMonitorTests(obd_ctx_t *ctx, uint8_t tid, libobd2_mo
 /* $08: asks the vehicle to run test tid (e.g. $01, evaporative system leak test) with DATA_A..E, and
  * returns the DATA_A..E it answers with. The ECU may stay silent if conditions are not right. */
 obd_status_t LibOBD2_RequestControl(obd_ctx_t *ctx, uint8_t tid, const uint8_t *dataIn, uint8_t *dataOut);
-
-/* True for the services that report their supported PIDs ($01 $02 $05 $06 $08 $09) */
-bool LibOBD2_IsSidWithAvailablePids(uint8_t sid);
-
-/* False if LibOBD2_Init found that the ECU does not answer service sid. Only the services with PIDs are
- * probed, so the others ($03 $04 $07 $0A) are always reported as supported. */
-bool LibOBD2_IsSidSupportedByEcu(uint8_t sid);
 
 #endif /* LIBOBD2_H */

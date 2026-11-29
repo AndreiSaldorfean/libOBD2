@@ -37,19 +37,15 @@ static const libobd2_pid_sid_t pidSids[MAX_NUM_OF_SIDS_WITH_PIDS] = {
     { .sid = SID_REQUEST_VEHICLE_INFO,    .reqLen = 2, .bitmapOffset = 2, .param1 = 0x00 }, /* 09 pp       -> 49 pp nr A B C D */
 };
 
-/* Row = slot of the sid in pidSids, column = PID range (see LibOBD2_IsPidSupportedByEcu) */
-OBD2_STATIC uint32_t supportedPids[MAX_NUM_OF_ECUS][MAX_NUM_OF_SIDS_WITH_PIDS][LIBOBD2_PID_RANGES];
-
-/* Row = slot of the sid in pidSids: true if the ECU answered its "PIDs supported [01-20]" */
-OBD2_STATIC bool supportedSids[MAX_NUM_OF_ECUS][MAX_NUM_OF_SIDS_WITH_PIDS];
-
 /* ============================================ GLOBAL VARIABLES =========================================== */
 extern const libobd2_service_t libobd2Services[OBD2_MAX_NUM_SERVICES];
 
 /* ======================================= LOCAL FUNCTION DECLARATIONS ===================================== */
 OBD2_STATIC uint8_t LibOBD2_GetPidSidSlot(uint8_t sid);
-OBD2_STATIC bool LibOBD2_IsPidSupportedByEcu(uint8_t sid, uint8_t pid);
+OBD2_STATIC bool LibOBD2_IsPidSupportedByEcu(obd_ctx_t *ctx, uint8_t sid, uint8_t pid);
 OBD2_STATIC obd_status_t LibOBD2_ReadPidRange(obd_ctx_t *ctx, const libobd2_pid_sid_t *pPidSid, uint8_t range, uint32_t *pBitmap);
+OBD2_STATIC bool LibOBD2_IsSidWithAvailablePids(uint8_t sid);
+OBD2_STATIC bool LibOBD2_IsSidSupportedByEcu(obd_ctx_t *ctx, uint8_t sid);
 
 /* ======================================== LOCAL FUNCTION DEFINITIONS ===================================== */
 /******************************************
@@ -83,7 +79,7 @@ OBD2_STATIC uint8_t LibOBD2_GetPidSidSlot(uint8_t sid)
 *        the first one in bit 31 (A bit 7) and the last one in bit 0.
 *        Nothing is supported for a sid the ECU didn't answer.
 ******************************************/
-OBD2_STATIC bool LibOBD2_IsPidSupportedByEcu(uint8_t sid, uint8_t pid)
+OBD2_STATIC bool LibOBD2_IsPidSupportedByEcu(obd_ctx_t *ctx, uint8_t sid, uint8_t pid)
 {
     bool isSupported = false;
     uint8_t slot = LIBOBD2_NO_PID_SLOT;
@@ -92,7 +88,7 @@ OBD2_STATIC bool LibOBD2_IsPidSupportedByEcu(uint8_t sid, uint8_t pid)
 
     slot = LibOBD2_GetPidSidSlot(sid);
 
-    if ((LIBOBD2_NO_PID_SLOT == slot) || (!supportedSids[0][slot]))
+    if ((LIBOBD2_NO_PID_SLOT == slot) || (!ctx->supportedSids[0][slot]))
     {
         isSupported = false;
     }
@@ -105,7 +101,7 @@ OBD2_STATIC bool LibOBD2_IsPidSupportedByEcu(uint8_t sid, uint8_t pid)
     {
         pidIdx = (uint8_t)((pid - 1U) / LIBOBD2_PIDS_PER_RANGE);
         pidMask = 1UL << (31U - ((pid - 1U) % LIBOBD2_PIDS_PER_RANGE));
-        isSupported = (0U != (supportedPids[0][slot][pidIdx] & pidMask));
+        isSupported = (0U != (ctx->supportedPids[0][slot][pidIdx] & pidMask));
     }
 
     return isSupported;
@@ -155,12 +151,11 @@ exit:
     return status;
 }
 
-/* ================================================ MODULE API ============================================= */
 /******************************************
 * title: LibOBD2_IsSidWithAvailablePids
 * brief: True for the sids that report their supported PIDs (1 2 5 6 8 9).
 ******************************************/
-bool LibOBD2_IsSidWithAvailablePids(uint8_t sid)
+OBD2_STATIC bool LibOBD2_IsSidWithAvailablePids(uint8_t sid)
 {
     return (LIBOBD2_NO_PID_SLOT != LibOBD2_GetPidSidSlot(sid));
 }
@@ -171,7 +166,7 @@ bool LibOBD2_IsSidWithAvailablePids(uint8_t sid)
 *        Only sids with PIDs can be probed (asking e.g. $04 would clear
 *        the DTCs), so sids without PIDs are always reported as supported.
 ******************************************/
-bool LibOBD2_IsSidSupportedByEcu(uint8_t sid)
+OBD2_STATIC bool LibOBD2_IsSidSupportedByEcu(obd_ctx_t *ctx, uint8_t sid)
 {
     bool isSupported = true;
     uint8_t slot = LIBOBD2_NO_PID_SLOT;
@@ -180,12 +175,12 @@ bool LibOBD2_IsSidSupportedByEcu(uint8_t sid)
 
     if (LIBOBD2_NO_PID_SLOT != slot)
     {
-        isSupported = supportedSids[0][slot];
+        isSupported = ctx->supportedSids[0][slot]; /* TODO(#99): do bit operations for checking supported sids */
     }
 
     return isSupported;
 }
-
+/* ================================================ MODULE API ============================================= */
 /******************************************
 * title: LibOBD2_ReadSupportedPids
 * brief: Probes every sid with PIDs and reads its "PIDs supported" ranges
@@ -206,8 +201,8 @@ obd_status_t LibOBD2_ReadSupportedPids(obd_ctx_t *ctx)
 
     OBD2_DEBUG_ASSERT((NULL != ctx) && (NULL != ctx->pDataLink));
 
-    (void)memset(supportedPids, 0, sizeof(supportedPids));
-    (void)memset(supportedSids, 0, sizeof(supportedSids));
+    (void)memset(ctx->supportedPids, 0, sizeof(ctx->supportedPids));
+    (void)memset(ctx->supportedSids, 0, sizeof(ctx->supportedSids));
 
     for (slot = 0; slot < MAX_NUM_OF_SIDS_WITH_PIDS; slot++)
     {
@@ -226,8 +221,8 @@ obd_status_t LibOBD2_ReadSupportedPids(obd_ctx_t *ctx)
                 break;
             }
 
-            supportedSids[0][slot]        = true;
-            supportedPids[0][slot][range] = bitmap;
+            ctx->supportedSids[0][slot]        = true;
+            ctx->supportedPids[0][slot][range] = bitmap;
             isNextRangeSupported = (0U != (bitmap & 1U));
         }
     }
@@ -241,7 +236,7 @@ exit:
 * brief: True if the ECU supports every sid and PID the service requests.
 *        Requests to sids without PIDs (e.g. $03) are always allowed.
 ******************************************/
-bool LibOBD2_IsLibobd2SidSupported(libobd2_sid_t libobd2Sid)
+bool LibOBD2_IsLibobd2SidSupported(obd_ctx_t *ctx, libobd2_sid_t libobd2Sid)
 {
     const libobd2_data_t *pRequests = NULL;
     bool isSupported = true;
@@ -258,11 +253,11 @@ bool LibOBD2_IsLibobd2SidSupported(libobd2_sid_t libobd2Sid)
         sid = pRequests[i].data.sid;
         pid = pRequests[i].data.param[0];
 
-        isSupported = LibOBD2_IsSidSupportedByEcu(sid);
+        isSupported = LibOBD2_IsSidSupportedByEcu(ctx, sid);
 
         if (isSupported && LibOBD2_IsSidWithAvailablePids(sid))
         {
-            isSupported = LibOBD2_IsPidSupportedByEcu(sid, pid);
+            isSupported = LibOBD2_IsPidSupportedByEcu(ctx, sid, pid);
         }
     }
 
