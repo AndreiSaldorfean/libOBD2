@@ -153,7 +153,7 @@ OBD2_STATIC void ECU_ISO9141_PrepareMessage(message_t *sentMsg, uint8_t *aSentMs
 
 OBD2_STATIC obd_status_t ECU_ISO9141_5BaudInit(dataLink_if_t *self)
 {
-    iso9141_ctx_t *ctx = (iso9141_ctx_t *)(self->pProtocolCtx);
+    iso9141_ctx_t *ctx = (iso9141_ctx_t *)(self->pDlHandle);
     obd_status_t status = {0};
     (void)status;
     (void)ctx;
@@ -205,7 +205,7 @@ exit:
 /* ================================================ MODULE API ============================================= */
 obd_status_t ECU_ISO9141_Connect(dataLink_if_t *self, uint8_t* protocol)
 {
-    iso9141_ctx_t  *ctx = (iso9141_ctx_t *)(self->pProtocolCtx);
+    iso9141_ctx_t  *ctx = (iso9141_ctx_t *)(self->pDlHandle);
     memset(ctx, 0, sizeof(iso9141_ctx_t));
     *protocol = ISO9141;
 
@@ -214,7 +214,7 @@ obd_status_t ECU_ISO9141_Connect(dataLink_if_t *self, uint8_t* protocol)
 
 obd_status_t ECU_ISO9141_SendRequest(dataLink_if_t *self, const obd_data_t *serviceRequests, size_t len)
 {
-    iso9141_ctx_t ctx = *(iso9141_ctx_t *)(self->pProtocolCtx);
+    iso9141_ctx_t ctx = *(iso9141_ctx_t *)(self->pDlHandle);
     uint8_t aMessage[11] = {0};
     obd_status_t status;
     size_t msgLen = 0;

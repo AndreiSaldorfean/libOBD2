@@ -97,6 +97,14 @@ typedef struct
 
 } obd_timing_ops_t;
 
+typedef struct
+{
+    /* Timing layer */
+    obd_timing_ops_t *pTimingOps;
+    void *pTimingHandle;
+    uint32_t timeSample; /* start of the running P2 window, set by DL_StartTimeout */
+} obd_tmr_if_t;
+
 /* ============================================ INLINE FUNCTIONS =========================================== */
 
 /**

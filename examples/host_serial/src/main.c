@@ -63,13 +63,23 @@ static obd_timing_ops_t tmrOps =
 
 static protocolCtx_t protoCtx;
 
+static obd_uart_if_t uartIf =
+{
+    .pUartOps    = &uartOps,
+    .pUartHandle = &uartCtx,
+};
+
+static obd_tmr_if_t tmrIf =
+{
+    .pTimingOps    = &tmrOps,
+    .pTimingHandle = &tmrCtx,
+};
+
 static dataLink_if_t dataLink =
 {
-    .pUartOps         = &uartOps,
-    .pTransportHandle = &uartCtx,
-    .pTimingOps       = &tmrOps,
-    .pTimingHandle    = &tmrCtx,
-    .pProtocolCtx     = &protoCtx,
+    .pDlHandle        = &protoCtx,
+    .pUart            = &uartIf,
+    .pTmr             = &tmrIf,
     .connect          = ISO9141_Connect,
     .send_request     = ISO9141_SendRequest,
     .recv_response    = ISO9141_RecvResponse,

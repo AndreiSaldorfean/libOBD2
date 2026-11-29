@@ -20,7 +20,7 @@ OBD2_STATIC obd_status_t ISO9141_Connect_Verify(dataLink_if_t *self);
 ******************************************/
 OBD2_STATIC obd_status_t ISO9141_StoreKwbAndSelectProtocol(dataLink_if_t *self, uint8_t *protocol, uint8_t kb1, uint8_t kb2)
 {
-    iso9141_ctx_t *ctx = (iso9141_ctx_t *)(self->pProtocolCtx);
+    iso9141_ctx_t *ctx = (iso9141_ctx_t *)(self->pDlHandle);
     obd_status_t status = {0};
 
     // Store keyword bytes for protocol identification
@@ -119,7 +119,7 @@ OBD2_STATIC obd_status_t ISO9141_Connect_Validate(dataLink_if_t *self, uint8_t *
 {
     obd_status_t status = {0};
 
-    OBD2_DEBUG_ASSERT((NULL != self) && (NULL != self->pProtocolCtx));
+    OBD2_DEBUG_ASSERT((NULL != self) && (NULL != self->pDlHandle));
 
     if (NULL == protocol)
     {
@@ -135,7 +135,7 @@ OBD2_STATIC obd_status_t ISO9141_Connect_Validate(dataLink_if_t *self, uint8_t *
 ******************************************/
 OBD2_STATIC obd_status_t ISO9141_Connect_Execute(dataLink_if_t *self, uint8_t *protocol)
 {
-    iso9141_ctx_t *ctx = (iso9141_ctx_t *)(self->pProtocolCtx);
+    iso9141_ctx_t *ctx = (iso9141_ctx_t *)(self->pDlHandle);
 
     memset(ctx, 0, sizeof(iso9141_ctx_t));
     return ISO9141_5BaudInit(self, protocol);
@@ -148,7 +148,7 @@ OBD2_STATIC obd_status_t ISO9141_Connect_Execute(dataLink_if_t *self, uint8_t *p
 ******************************************/
 OBD2_STATIC obd_status_t ISO9141_Connect_Verify(dataLink_if_t *self)
 {
-    const iso9141_ctx_t *ctx = (const iso9141_ctx_t *)(self->pProtocolCtx);
+    const iso9141_ctx_t *ctx = (const iso9141_ctx_t *)(self->pDlHandle);
     obd_status_t status = {0};
 
     if (0U == ctx->header.fmt)

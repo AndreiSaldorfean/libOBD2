@@ -89,13 +89,23 @@ static iso9141_ctx_t ctx =
     },
 };
 
+static obd_uart_if_t uartIf =
+{
+    .pUartOps    = &transportOps,
+    .pUartHandle = &uartCtx,
+};
+
+static obd_tmr_if_t tmrIf =
+{
+    .pTimingOps    = &timerOps,
+    .pTimingHandle = &tmrCtx,
+};
+
 static dataLink_if_t dataLink =
 {
-    .pProtocolCtx     = &ctx,
-    .pTimingOps       = &timerOps,
-    .pTimingHandle    = &tmrCtx,
-    .pTransportHandle = &uartCtx,
-    .pUartOps    = &transportOps,
+    .pDlHandle        = &ctx,
+    .pUart            = &uartIf,
+    .pTmr             = &tmrIf,
     .connect          = ECU_ISO9141_Connect,
     .send_request     = ECU_ISO9141_SendRequest,
     .recv_response    = ECU_ISO9141_RecvResponse

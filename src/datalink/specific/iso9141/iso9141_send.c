@@ -103,7 +103,7 @@ OBD2_STATIC obd_status_t ISO9141_SendRequest_Validate(dataLink_if_t *self, const
 {
     obd_status_t status = {0};
 
-    OBD2_DEBUG_ASSERT((NULL != self) && (NULL != self->pProtocolCtx));
+    OBD2_DEBUG_ASSERT((NULL != self) && (NULL != self->pDlHandle));
 
     if (NULL == serviceRequests)
     {
@@ -124,7 +124,7 @@ OBD2_STATIC obd_status_t ISO9141_SendRequest_Validate(dataLink_if_t *self, const
 ******************************************/
 OBD2_STATIC obd_status_t ISO9141_SendRequest_Execute(dataLink_if_t *self, const obd_data_t *serviceRequests, size_t dataLen)
 {
-    const iso9141_ctx_t *ctx = (const iso9141_ctx_t *)(self->pProtocolCtx);
+    const iso9141_ctx_t *ctx = (const iso9141_ctx_t *)(self->pDlHandle);
     message_t msg = { .header = ctx->header, .data = *serviceRequests };
     uint8_t frame[ISO9141_MAX_FRAME_LEN] = {0};
     size_t frameLen = 0;

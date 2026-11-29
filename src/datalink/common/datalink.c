@@ -61,11 +61,13 @@ static obd_status_t DL_ValidateLink(const dataLink_if_t *pDataLink)
     obd_status_t status = {0};
 
     if ((NULL == pDataLink)
-     || (NULL == pDataLink->pUartOps)
-     || (NULL == pDataLink->pTransportHandle)
-     || (NULL == pDataLink->pTimingOps)
-     || (NULL == pDataLink->pTimingHandle)
-     || (NULL == pDataLink->pProtocolCtx))
+     || (NULL == pDataLink->pUart)
+     || (NULL == pDataLink->pUart->pUartOps)
+     || (NULL == pDataLink->pUart->pUartHandle)
+     || (NULL == pDataLink->pTmr)
+     || (NULL == pDataLink->pTmr->pTimingOps)
+     || (NULL == pDataLink->pTmr->pTimingHandle)
+     || (NULL == pDataLink->pDlHandle))
     {
         status.response = OBD_ERR_NULL_PTR;
     }
