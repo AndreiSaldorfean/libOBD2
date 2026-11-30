@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - ISO 9141 5-baud init: W4 (ECU's inverted address) is timed from the tester's ~KB2 instead of from the end of the echo flush, so an ECU answering early in W4 is no longer rejected as too early (`OBD_ERR_5BAUD_INV_ADDR_NOT_RECVD` / `OBD_ERR_TIMEOUT_MIN`). It failed intermittently on host_serial, whose flush waits for the echo.
 - ISO 9141 5-baud init: the tester takes an ECU byte up to `ISO9141_RX_TOLERANCE_MS` (10 ms) before the W1 / W2 / W4 minimum. Those minimums bind the ECU; a car answering the sync byte 57-59 ms after the address (W1 min 60 ms) was rejected with `OBD_ERR_5BAUD_SYNC_NOT_RECVD`.
+- stm32f4 / stm32g4 UART ports: the receiver drops what it picked up while the TX pin switched between GPIO and USART (`UART_Init`, end of the 5-baud bit-bang). A stale overrun flag made the ECU's good sync byte come back as `OBD_ERR_UART_OVERRUN`.
 
 ## [0.3.0](https://github.com/AndreiSaldorfean/libOBD2/releases/tag/v0.3.0) - 2026-11-30
 
