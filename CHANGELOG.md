@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Keep-alive service (`LIBOBD2_SPT_KEEP_ALIVE_SERVICE`, on by default, `LIBOBD2_NO_KEEP_ALIVE_SERVICE` leaves it out): the library sends `01 00` whenever the line was idle for `LIBOBD2_KEEP_ALIVE_IDLE_MS`, so the ECU no longer drops an idle session after P3 max. It needs no OS. `LibOBD2_Init` hands `LibOBD2_KeepAliveTick` to the port's new, optional `start_periodic` / `stop_periodic` timer ops; a port without them leaves both NULL and the application calls `LibOBD2_KeepAliveTick` itself (main loop, timer ISR or task). `LibOBD2_StopKeepAlive` stops it. A keep-alive the ECU does not answer marks the session lost. See "Keeping the session open" in the README. A port that fills `obd_timing_ops_t` positionally and builds with `-Wmissing-field-initializers -Werror` adds `NULL, NULL` for the two new ops (designated initializers need nothing).
+
 ### Fixed
 
 - ISO 9141 5-baud init: W4 (ECU's inverted address) is timed from the tester's ~KB2 instead of from the end of the echo flush, so an ECU answering early in W4 is no longer rejected as too early (`OBD_ERR_5BAUD_INV_ADDR_NOT_RECVD` / `OBD_ERR_TIMEOUT_MIN`). It failed intermittently on host_serial, whose flush waits for the echo.
@@ -15,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Every request (`LibOBD2_RequestRaw`, `LibOBD2_RequestSupportedTids`, `LibOBD2_RequestO2SensorTest`, `LibOBD2_RequestMonitorTests`, `LibOBD2_RequestControl`, like `LibOBD2_RequestService` already did) returns `OBD_ERR_NOT_INITIALIZED` while the context is not connected, instead of sending on a session the ECU has dropped.
 - **Breaking:** the P1..P4 limits of ISO 9141-2 are the default (`LIBOBD2_STRICT_TIMING`); the 5 s maximums need `LIBOBD2_RELAXED_TIMING`. With P2 max at 5 s every unanswered request (e.g. a service the car does not support, asked by `LibOBD2_Init`) outlasted P3 max and the ECU dropped the session.
 
 ## [0.3.0](https://github.com/AndreiSaldorfean/libOBD2/releases/tag/v0.3.0) - 2026-11-30

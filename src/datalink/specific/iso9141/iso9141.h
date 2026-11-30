@@ -58,4 +58,13 @@ obd_status_t ISO9141_SendRequest(dataLink_if_t *self, const obd_data_t *serviceR
 ******************************************/
 obd_status_t ISO9141_RecvResponse(dataLink_if_t *self, obd_data_t *resp, size_t* dataLen);
 
+#ifdef LIBOBD2_SPT_KEEP_ALIVE_SERVICE
+/******************************************
+* title: ISO9141_KeepAlive
+* brief: Keeps the session open: sends $01 00 (PIDs supported [01-20],
+*        which every ECU answers) and reads the answer.
+******************************************/
+obd_status_t ISO9141_KeepAlive(dataLink_if_t *self);
+#endif /* LIBOBD2_SPT_KEEP_ALIVE_SERVICE */
+
 #endif /* ISO9141_H */

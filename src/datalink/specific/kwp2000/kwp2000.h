@@ -50,5 +50,9 @@ typedef struct
 obd_status_t KWP_Connect(dataLink_if_t *self, uint8_t* protocol);
 obd_status_t KWP_SendRequest(dataLink_if_t *self, const obd_data_t *serviceRequests, size_t dataLen);
 obd_status_t KWP_RecvResponse(dataLink_if_t *self, obd_data_t *resp, size_t* dataLen);
+#ifdef LIBOBD2_SPT_KEEP_ALIVE_SERVICE
+/* Keeps the session open with TesterPresent ($3E) */
+obd_status_t KWP_KeepAlive(dataLink_if_t *self);
+#endif /* LIBOBD2_SPT_KEEP_ALIVE_SERVICE */
 
 #endif /* KWP2000_H */

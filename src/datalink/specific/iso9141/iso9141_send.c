@@ -2,6 +2,9 @@
 #include "iso9141_priv.h"
 
 /* ================================================= MACROS ================================================ */
+#define ISO9141_KEEP_ALIVE_SID  (0x01U)  /* $01 00: PIDs supported [01-20], every ECU must answer it */
+#define ISO9141_KEEP_ALIVE_PID  (0x05U)
+#define ISO9141_KEEP_ALIVE_LEN  (2U)
 /* ============================================ LOCAL VARIABLES ============================================ */
 /* ============================================ GLOBAL VARIABLES =========================================== */
 /* ======================================= LOCAL FUNCTION DECLARATIONS ===================================== */
@@ -151,3 +154,24 @@ obd_status_t ISO9141_SendRequest(dataLink_if_t *self, const obd_data_t *serviceR
 exit:
     return status;
 }
+
+#ifdef LIBOBD2_SPT_KEEP_ALIVE_SERVICE
+/******************************************
+* title: ISO9141_KeepAlive
+* brief: Sends $01 00 and reads its answer; the answer itself is dropped.
+******************************************/
+obd_status_t ISO9141_KeepAlive(dataLink_if_t *self)
+{
+    const obd_data_t req = { .sid = ISO9141_KEEP_ALIVE_SID, .param = { ISO9141_KEEP_ALIVE_PID } };
+    obd_data_t resp = {0};
+    obd_status_t status = {0};
+    size_t len = 0;
+
+    status = ISO9141_SendRequest(self, &req, ISO9141_KEEP_ALIVE_LEN);
+    OBD2_ASSERT_OK(status);
+    status = ISO9141_RecvResponse(self, &resp, &len);
+
+exit:
+    return status;
+}
+#endif /* LIBOBD2_SPT_KEEP_ALIVE_SERVICE */
