@@ -54,6 +54,29 @@ static void TMR_Init_Execute(serialTmrCtx_t *ctx)
     ctx->timeoutUserData = NULL;
 }
 
+#ifdef LIBOBD2_SPT_KEEP_ALIVE_SERVICE
+/******************************************
+* title: TMR_PeriodicThread
+* brief: the "ISR" of this port. Sleeps period_ms on the
+*        monotonic clock and calls the library's callback, until stopped.
+******************************************/
+static void *TMR_PeriodicThread(void *pArg)
+{
+    serialTmrCtx_t *ctx = (serialTmrCtx_t *)pArg;
+
+    while (ctx->periodicRunning)
+    {
+        TMR_DelayMs(ctx, ctx->periodMs);
+        if (ctx->periodicRunning)
+        {
+            ctx->periodicCallback(ctx->periodicUserData);
+        }
+    }
+
+    return NULL;
+}
+#endif /* LIBOBD2_SPT_KEEP_ALIVE_SERVICE */
+
 /* ================================================ MODULE API ============================================= */
 /******************************************
 * title: TMR_Init
@@ -177,3 +200,55 @@ bool TMR_IsTimeoutExpired(void *pHandle)
 
     return ctx->timeoutExpired;
 }
+
+#ifdef LIBOBD2_SPT_KEEP_ALIVE_SERVICE
+/******************************************
+* title: TMR_StartPeriodic
+* brief: starts the thread that calls callback every period_ms.
+******************************************/
+obd_tmr_status_t TMR_StartPeriodic(void *pHandle, uint32_t period_ms, timing_callback_t callback, void *pUserData)
+{
+    serialTmrCtx_t *ctx = (serialTmrCtx_t *)pHandle;
+    obd_tmr_status_t tmrStatus = OBD_TMR_ERR_INVALID_ARG;
+
+    OBD2_IF_COND_GOTO_EXIT((NULL == ctx) || (NULL == callback) || (0U == period_ms));
+
+    (void)TMR_StopPeriodic(ctx);   /* a reconnect replaces the running one */
+
+    ctx->periodicCallback = callback;
+    ctx->periodicUserData = pUserData;
+    ctx->periodMs         = period_ms;
+    ctx->periodicRunning  = true;
+
+    tmrStatus = OBD_TMR_ERR_HW;
+    if (0 != pthread_create(&ctx->periodicThread, NULL, TMR_PeriodicThread, ctx))
+    {
+        ctx->periodicRunning = false;
+        goto exit;
+    }
+    tmrStatus = OBD_TMR_OK;
+
+exit:
+    return tmrStatus;
+}
+
+/******************************************
+* title: TMR_StopPeriodic
+* brief: stops the thread and waits for it (at most one period).
+******************************************/
+obd_tmr_status_t TMR_StopPeriodic(void *pHandle)
+{
+    serialTmrCtx_t *ctx = (serialTmrCtx_t *)pHandle;
+
+    OBD2_DEBUG_ASSERT(NULL != ctx);
+
+    if (ctx->periodicRunning)
+    {
+        ctx->periodicRunning = false;
+        (void)pthread_join(ctx->periodicThread, NULL);
+    }
+
+    return OBD_TMR_OK;
+}
+
+#endif /* LIBOBD2_SPT_KEEP_ALIVE_SERVICE */

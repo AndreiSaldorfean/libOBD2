@@ -54,5 +54,11 @@ void TMR_DelayMs(void *pHandle, uint32_t delay_ms);
 obd_tmr_status_t TMR_StartTimeout(void *pHandle, uint32_t timeout_ms, timing_callback_t callback, void *pUserData);
 obd_tmr_status_t TMR_StopTimeout(void *pHandle);
 bool TMR_IsTimeoutExpired(void *pHandle);
+#ifdef LIBOBD2_SPT_KEEP_ALIVE_SERVICE
+/* the virtual clock is single-threaded: nothing runs on its own.
+ * A test drives the keep-alive by calling LibOBD2_KeepAliveTick after advancing the clock. */
+obd_tmr_status_t TMR_StartPeriodic(void *pHandle, uint32_t period_ms, timing_callback_t callback, void *pUserData);
+obd_tmr_status_t TMR_StopPeriodic(void *pHandle);
+#endif /* LIBOBD2_SPT_KEEP_ALIVE_SERVICE */
 
 #endif /* KWP_TIMER_H */

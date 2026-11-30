@@ -15,7 +15,7 @@ int main(void)
 {
     sysInit();
 
-#if 1
+#if 0
     TaskHandle_t ecuTaskHandle = NULL;
     uint32_t status = xTaskCreate(
         EcuTask,
