@@ -73,7 +73,7 @@ OBD2_STATIC obd_status_t ISO9141_RecvMessage(dataLink_if_t *self, message_t *rec
     uint32_t elapsedTime = 0;
     bool hasLenByte      = false;
 
-    OBD2_DEBUG_ASSERT((NULL != self) && (NULL != self->pProtocolCtx));
+    OBD2_DEBUG_ASSERT((NULL != self) && (NULL != self->pDlHandle));
     OBD2_DEBUG_ASSERT((NULL != recvdMsg) && (NULL != len));
 
     status = ISO9141_WaitForResponseStart(self, &byteRead);
@@ -83,7 +83,7 @@ OBD2_STATIC obd_status_t ISO9141_RecvMessage(dataLink_if_t *self, message_t *rec
     pMsg[byteReadIdx++] = byteRead;
 
     #ifdef LIBOBD2_SPT_KWP2000
-    ctx = (const iso9141_ctx_t *)(self->pProtocolCtx);
+    ctx = (const iso9141_ctx_t *)(self->pDlHandle);
     // Only KWP2000 frames with no length in the format byte carry a length byte
     hasLenByte = (KWP2000 == ctx->protocol) && (0U == (recvdMsg->header.fmt & ISO9141_FMT_LEN_MASK));
     #endif /* LIBOBD2_SPT_KWP2000 */
@@ -138,7 +138,7 @@ OBD2_STATIC obd_status_t ISO9141_RecvResponse_Validate(dataLink_if_t *self, obd_
 {
     obd_status_t status = {0};
 
-    OBD2_DEBUG_ASSERT((NULL != self) && (NULL != self->pProtocolCtx));
+    OBD2_DEBUG_ASSERT((NULL != self) && (NULL != self->pDlHandle));
 
     if ((NULL == resp) || (NULL == dataLen))
     {

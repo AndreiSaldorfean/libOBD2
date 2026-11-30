@@ -30,12 +30,16 @@ int main(void)
     obd_timing_ops_t timingOps = {
         Tmr_Init, Tmr_GetTimeMs, Tmr_DelayMs, Tmr_StartTimeout, Tmr_StopTimeout, Tmr_IsTimeoutExpired
     };
+    obd_uart_if_t uartIf = {0};
+    obd_tmr_if_t tmrIf = {0};
     dataLink_if_t dataLink = {0};
     obd_ctx_t ctx = {0};
     obd_status_t status = {0};
 
-    dataLink.pUartOps   = &uartOps;
-    dataLink.pTimingOps = &timingOps;
+    uartIf.pUartOps     = &uartOps;
+    tmrIf.pTimingOps    = &timingOps;
+    dataLink.pUart      = &uartIf;
+    dataLink.pTmr       = &tmrIf;
     ctx.pDataLink       = &dataLink;
 
     status = LibOBD2_Init(&ctx);

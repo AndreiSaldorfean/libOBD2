@@ -68,25 +68,45 @@ static iso9141_ctx_t dl_ctx_ecu   =
 };
 
 /****************************** OPS & CONFIGS ******************************/
+static obd_uart_if_t uart_if_ecu =
+{
+    .pUartOps    = &uart_ops,
+    .pUartHandle = &uart_ctx_ecu,
+};
+
+static obd_tmr_if_t tmr_if_ecu =
+{
+    .pTimingOps    = &tmr_ops,
+    .pTimingHandle = &tmr_ctx_ecu,
+};
+
 static dataLink_if_t dl_ecu =
 {
-    .pProtocolCtx     = &dl_ctx_ecu,
-    .pTimingOps       = &tmr_ops,
-    .pTimingHandle    = &tmr_ctx_ecu,
-    .pUartOps         = &uart_ops,
-    .pTransportHandle = &uart_ctx_ecu,
+    .pDlHandle        = &dl_ctx_ecu,
+    .pUart            = &uart_if_ecu,
+    .pTmr             = &tmr_if_ecu,
     .connect          = ECU_ISO9141_Connect,
     .send_request     = ECU_ISO9141_SendRequest,
     .recv_response    = ECU_ISO9141_RecvResponse,
 };
 
+static obd_uart_if_t uart_if_tester =
+{
+    .pUartOps    = &uart_ops,
+    .pUartHandle = &uart_ctx_tester,
+};
+
+static obd_tmr_if_t tmr_if_tester =
+{
+    .pTimingOps    = &tmr_ops,
+    .pTimingHandle = &tmr_ctx_tester,
+};
+
 static dataLink_if_t dl_tester =
 {
-    .pProtocolCtx     = &dl_ctx_tester,
-    .pTimingOps       = &tmr_ops,
-    .pTimingHandle    = &tmr_ctx_tester,
-    .pUartOps         = &uart_ops,
-    .pTransportHandle = &uart_ctx_tester,
+    .pDlHandle        = &dl_ctx_tester,
+    .pUart            = &uart_if_tester,
+    .pTmr             = &tmr_if_tester,
     .connect          = ISO9141_Connect,
     .send_request     = ISO9141_SendRequest,
     .recv_response    = ISO9141_RecvResponse,
