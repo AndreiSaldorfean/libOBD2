@@ -3,6 +3,7 @@
 //   ci/build-matrix  python3 scripts/ci/build_matrix.py   every port with every app it supports
 //   ci/unit-tests    scripts/ci/unit_tests.sh             host_virtual unit tests, 0 failures
 //   ci/coverage      scripts/ci/coverage.sh               coverage never below tests/coverage_baseline.json
+//                                                         (suspended until #93: reports only)
 // Each check posts its own GitHub commit status; branch protection on develop and main requires all
 // three. A failing check does not stop the others, so a PR sees every problem in one run.
 //

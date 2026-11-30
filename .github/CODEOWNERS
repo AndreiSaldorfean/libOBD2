@@ -1,0 +1,4 @@
+# Port conformance suite: the minimal tests that prove a platform works (tests/src/port_conformance/README.md).
+# Keep it small; library tests go to tests/src/unit/.
+/tests/src/port_conformance/              @AndreiSaldorfean
+/tests/cmake/portConformanceSources.cmake @AndreiSaldorfean

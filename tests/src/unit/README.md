@@ -1,109 +1,55 @@
-# Unit tests (host_virtual)
+# Unit tests of the library
 
-Tests run on the host against the virtual K-line (`ports/host_virtual`): a loopback UART and a virtual
-millisecond clock, so whole ISO9141 exchanges run in microseconds and can be traced.
+**Is the library correct?** The library's own test suite: the decode formulas, malformed /
+late / silent ECU answers, timing and UART faults, and the coverage gate (`tests/coverage_baseline.json`).
+One set for every platform, like the port conformance suite. Planned in #93; not built yet. Until it
+exists the coverage gate (`ci/coverage`) only reports.
 
-```sh
-make all     # configure (app=tests in the Makefile)
-make b       # build
-make r       # run: ./builds/tests_flash_Debug/test (known bugs show as IGNORED, see PROPERTY_TESTS.md)
-make cc      # coverage build + run + report
-```
+## Which folder a test goes to
+
+| Folder | Question it answers | Platforms | Ignored tests |
+|---|---|---|---|
+| [`tests/src/port_conformance/`](../port_conformance/README.md) | Does this platform work? Minimal set, kept small | all | none |
+| `tests/src/unit/` (this one) | Is the library correct? Coverage gate | all | only "this platform cannot produce that ECU answer" (see below) |
+| `tests/src/system/` (planned, #100) | Does every service work end to end? Critical service set gates the library | all | only what a car does not support, never a critical service |
+| `tests/src/property/` (planned, #101) | Do the library's properties hold for every input? (theft) | hosts only: theft needs POSIX | - |
+
+A test that exists for coverage, needs a scripted ECU answer or checks a value the ECU decides belongs here,
+not in `port_conformance/`.
 
 ## Layout
 
-Every layer keeps its tests in `<type>/<category>/`, next to the fixture they share:
+The same as `port_conformance/`: the tests are the same on every platform, only the fixture has a
+platform half.
 
 ```text
-common/host_virtual/
-    pbt_support.c/.h      shared property-test runner, generators, PBT_KNOWN_BUG
-drivers/host_virtual/
-    positive/ex/    timer_test, uart_test, fault_injection_test
-    positive/pbt/   timer_pbt_test, uart_pbt_test
-    negative/ex/    timer_neg_test, uart_neg_test, fault_injection_neg_test
-datalink/host_virtual/
-    dl_fixture.c/.h       virtual line + ECU byte queueing for all folders
-    dl_pbt_support.c/.h   ECU response / 5-baud init generators for the property tests
-    positive/ex/    dl_test, iso9141_test
-    positive/pbt/   dl_pbt_test, iso9141_pbt_test
-    negative/ex/    dl_neg_test, dl_fault_test, iso9141_neg_test
-    negative/pbt/   dl_pbt_neg_test, iso9141_pbt_neg_test
-app/host_virtual/
-    libobd2_fixture.c/.h  connected tester + ECU frame / SID $09 queueing, mock links, scripted ECU
-    positive/ex/    libobd2_test
-    positive/pbt/   libobd2_pbt_test
-    negative/ex/    libobd2_neg_test
-    negative/pbt/   libobd2_pbt_neg_test
+<layer>/                  drivers, datalink, app
+    positive/             tests of expected use, the same on every platform
+    negative/             tests of invalid input, faults, timeouts, the same on every platform
+    fixture/common/       the fixture API the tests use (<layer>_fixture.c/.h)
+    fixture/specific/<platform>/
+                          the platform half of the fixture (<layer>_fixture_specific.c/.h)
 ```
 
-Type (what is expected of the code):
+There is no `common/` or `specific/` under `positive/` or `negative/`: a test that cannot be written against
+the fixture API does not belong in this suite.
 
-- **positive**: the code is used as intended and must succeed (valid requests, correct ECU answers,
-  boundary values that are still allowed).
-- **negative**: the code must fail cleanly: invalid arguments, a missing or wrong ECU answer, timing
-  violations, UART errors and timer faults (see `ports/host_virtual/fault_injection.h`).
+## Rules
 
-Category (how the test checks it):
+1. **Tests use only the library API, the port API (`TMR_*`, `UART_*`) and the fixture API.** No platform
+   types, no `#ifdef PLATFORM_*`, no driver internals.
+2. **The ECU answer is described through the fixture**, never put on the line by the test, e.g.
+   `UTFX_EcuAnswers(...)`, `UTFX_EcuIsSilent()`, `UTFX_EcuAnswersLate(...)`. Each platform half produces it
+   its own way:
+   - host_virtual: queues it on the virtual K-line
+   - stm32f4 / stm32g4: queues it in the ECU simulator
+   - host_serial: lets the car answer when the answer is a nominal one; an answer a car cannot produce
+     (malformed, late, negative, silent) ignores the test
+3. **An ignored test is a decision of one platform-half function, with its reason**:
+   `TEST_IGNORE_MESSAGE("host_serial: a car cannot send a wrong checksum")`. There are no generic weak
+   fallbacks: a platform that misses a fixture function does not link. The number of ignored tests is
+   tracked by CI (`tests/ignored_baseline.txt`), so it shows how much of the suite each platform runs.
+4. **Values the ECU decides** (VIN, PID values, keyword bytes) are asserted exactly where the fixture
+   scripts the ECU and only for range / protocol on host_serial, through the fixture's assert helpers.
 
-- **ex** (example-based): one chosen input and its expected output, e.g. "the ECU answers
-  `55 08 08 CC`, so Connect returns OK".
-- **pbt** (property-based, [theft](../../theft)): a rule that must hold for every input, checked on
-  many generated inputs, e.g. "any byte written can be read back unchanged". How they are built, the
-  invariants of each layer and the bugs they found: [PROPERTY_TESTS.md](PROPERTY_TESTS.md).
-
-The two are independent: a property test is still positive or negative. Only create a folder when it
-holds tests.
-
-`ports/host_virtual/cmake/unitTests.cmake` compiles every `.c` in these folders, so a new test file only
-needs its functions added to `targetRunTests()` in `tests/src/ports/host_virtual/target_test_fixtures.c`
-(positive tests first, then negative, each group driver -> datalink -> app). File names carry the type
-and category too (`<module>_test`, `<module>_neg_test`, `<module>_pbt_test`, `<module>_pbt_neg_test`):
-all test folders share one include path, so every header name must be unique.
-
-## Test header
-
-Every test function starts with this header. Number the steps and mark them in the body with
-`/* 1. */`, `/* 2. */` ... so the header and the code can be read side by side.
-
-```c
-/******************************************************************
- * - brief:       One line: what the test proves
- * - description: The scenario and why it matters, wrapped at the
- *                same indent. ECU bytes go here too, e.g.
- *                ECU: 48 6B 12 41 05 7B 86
- * - steps:
- *     1. Set-up / stimulus
- *     2. Call under test and its expected result
- *     3. Side effects that must (not) have happened
- ******************************************************************/
-void test_neg_ex_DL_Connect_0(void)
-```
-
-The folder gives the type, so the header does not repeat it.
-
-## Test names
-
-`test_<type>_<category>_<MODULE>_<Function>_<n>`, e.g. `test_pos_ex_DL_Connect_0`,
-`test_neg_ex_DL_Connect_0`, `test_pos_pbt_UART_RecvByte_0`.
-
-- `<type>` is `pos` / `neg` and `<category>` is `ex` / `pbt`, matching the folders the test lives in.
-- `<MODULE>` is the module prefix: `TMR`, `UART`, `FAULT`, `DL`, `DLFAULT`, `ISO9141`, `LIBOBD2`.
-- `<n>` counts the tests of one type, category and function from 0, in run order. A new test takes
-  the next free number; what it checks goes in its `brief:`.
-
-Name the trace after the test (`UART_TRACE_Begin("test_neg_ex_DL_Connect_0.vcd")`), so `test_results/`
-sorts by type, then category, then module.
-
-## Waveform traces
-
-`UART_TRACE_Begin("test_X.vcd")` ... `UART_TRACE_End()` (see `tests/src/ports/host_virtual/uart_trace.h`)
-records the virtual K-line. Relative names land in `test_results/` in the directory the test binary runs
-from (the repository root with `make r`). Each trace comes with a `test_X.pvs`, and PulseView loads it
-automatically when you open or import `test_X.vcd`, so the UART decoders are set already:
-
-- **K-line**: RX = `line` (what was on the wire), TX = `rx_data` (what the library read), 10400 baud 8N1
-- **5-baud init**: RX = `line` at 5 baud, only in traces that contain the bit-banged wake-up address
-
-```sh
-pulseview -i test_results/test_pos_ex_DL_Connect_0.vcd -I vcd
-```
+Test header, names and traces follow [`port_conformance/README.md`](../port_conformance/README.md).
