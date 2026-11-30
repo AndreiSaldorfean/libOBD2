@@ -1,7 +1,10 @@
 /* ================================================ INCLUDES =============================================== */
 #include "target_test_fixtures.h"
 #include "serial_line.h"
+#include "app_fixture.h"
 #include "port_conformance.h"
+#include "unit.h"
+#include "unity.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -15,8 +18,13 @@ void targetSetUp()
 {
 }
 
+/* The app suite's keep-alive thread must not run into the next test: the datalink and driver tests use the
+ * same adapter without the app's handshake */
 void targetTearDown()
 {
+#ifdef LIBOBD2_SPT_KEEP_ALIVE_SERVICE
+    (void)TMR_StopPeriodic(&appFx.line.timer);
+#endif /* LIBOBD2_SPT_KEEP_ALIVE_SERVICE */
 }
 
 /* Every test needs the adapter: without it the run stops before the first test */
@@ -31,5 +39,8 @@ void targetPreTestsInit()
 
 int targetRunTests(void)
 {
-    return PORT_RunTests();
+    UNITY_BEGIN();
+    PORT_RunTests();
+    UNIT_RunTests();
+    return UNITY_END();
 }

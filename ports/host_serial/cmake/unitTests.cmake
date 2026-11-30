@@ -8,6 +8,7 @@ set(TEST_PLATFORM_SOURCES
     "${CMAKE_SOURCE_DIR}/src/unity_output_silent.c"
 )
 include("${CMAKE_SOURCE_DIR}/cmake/portConformanceSources.cmake")
+include("${CMAKE_SOURCE_DIR}/cmake/unitSources.cmake")
 
 list(APPEND TEST_PLATFORM_DEFINES PLATFORM_HOST_SERIAL)
 

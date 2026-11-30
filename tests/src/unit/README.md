@@ -2,8 +2,9 @@
 
 **Is the library correct?** The library's own test suite: the decode formulas, malformed /
 late / silent ECU answers, timing and UART faults, and the coverage gate (`tests/coverage_baseline.json`).
-One set for every platform, like the port conformance suite. Planned in #93; not built yet. Until it
-exists the coverage gate (`ci/coverage`) only reports.
+One set for every platform, like the port conformance suite, built into the same test binary
+(`unit.c`, run after the port conformance suite). So far it holds the keep-alive tests (#96); the coverage
+tests are planned in #93, and until they exist the coverage gate (`ci/coverage`) only reports.
 
 ## Which folder a test goes to
 
@@ -26,10 +27,15 @@ platform half.
 <layer>/                  drivers, datalink, app
     positive/             tests of expected use, the same on every platform
     negative/             tests of invalid input, faults, timeouts, the same on every platform
-    fixture/common/       the fixture API the tests use (<layer>_fixture.c/.h)
+    fixture/common/       the fixture API the tests use (ut_<layer>_fixture.c/.h)
     fixture/specific/<platform>/
-                          the platform half of the fixture (<layer>_fixture_specific.c/.h)
+                          the platform half of the fixture (ut_<layer>_fixture_specific.c/.h)
 ```
+
+Both suites share one binary and one include path, so the files and functions here carry a `ut_` /
+`UT<LAYER>FX_` prefix (`ut_app_fixture.h`, `UTAPPFX_SetUpConnected`) where the port conformance suite has
+none. `tests/cmake/unitSources.cmake` collects every layer that exists; a layer without a fixture half for
+the platform stops the configure.
 
 There is no `common/` or `specific/` under `positive/` or `negative/`: a test that cannot be written against
 the fixture API does not belong in this suite.
@@ -39,7 +45,7 @@ the fixture API does not belong in this suite.
 1. **Tests use only the library API, the port API (`TMR_*`, `UART_*`) and the fixture API.** No platform
    types, no `#ifdef PLATFORM_*`, no driver internals.
 2. **The ECU answer is described through the fixture**, never put on the line by the test, e.g.
-   `UTFX_EcuAnswers(...)`, `UTFX_EcuIsSilent()`, `UTFX_EcuAnswersLate(...)`. Each platform half produces it
+   `UTAPPFX_EcuAnswers(...)`, `UTAPPFX_EcuIsSilent()`. Each platform half produces it
    its own way:
    - host_virtual: queues it on the virtual K-line
    - stm32f4 / stm32g4: queues it in the ECU simulator

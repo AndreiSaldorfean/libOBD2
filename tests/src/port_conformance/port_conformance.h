@@ -7,7 +7,7 @@
 /* ============================================ INLINE FUNCTIONS =========================================== */
 /* ======================================= EXTERN GLOBAL VARIABLES ========================================= */
 /* =============================================== MODULE API ============================================== */
-/* Runs the port conformance suite, the same list on every platform. Returns the number of failed tests (0 = all passed). */
-int PORT_RunTests(void);
+/* Runs the port conformance suite, the same list on every platform. Call between UNITY_BEGIN and UNITY_END. */
+void PORT_RunTests(void);
 
 #endif /* PORT_CONFORMANCE_H */
