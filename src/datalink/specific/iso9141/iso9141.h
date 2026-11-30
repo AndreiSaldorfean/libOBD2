@@ -18,6 +18,15 @@
 #define ISO9141_W4_INV_ADDR_TIME_MAX (200U)
 #define ISO9141_W5_TIME_MIN (300U)
 
+/* How much earlier than a W minimum the tester still takes an ECU byte during the 5-baud init. The minimums
+ * bind the ECU; rejecting a byte a few ms early gains nothing and fails against real cars (one answers the
+ * sync byte 57-59 ms after the address, W1 min is 60 ms). Can be overridden before including. */
+#ifndef ISO9141_RX_TOLERANCE_MS
+#define ISO9141_RX_TOLERANCE_MS (10U)
+#endif
+/* A W minimum as the tester checks it: ISO9141_RX_TOLERANCE_MS earlier, not below 0 */
+#define ISO9141_RX_MIN(wMin) (((wMin) > ISO9141_RX_TOLERANCE_MS) ? ((wMin) - ISO9141_RX_TOLERANCE_MS) : 0U)
+
 /* ======================================= TYPEDEFS, ENUMS, STRUCTS ======================================== */
 typedef struct
 {
@@ -48,5 +57,14 @@ obd_status_t ISO9141_SendRequest(dataLink_if_t *self, const obd_data_t *serviceR
 * brief: Receives the ECU response to the last request over ISO9141-2.
 ******************************************/
 obd_status_t ISO9141_RecvResponse(dataLink_if_t *self, obd_data_t *resp, size_t* dataLen);
+
+#ifdef LIBOBD2_SPT_KEEP_ALIVE_SERVICE
+/******************************************
+* title: ISO9141_KeepAlive
+* brief: Keeps the session open: sends $01 00 (PIDs supported [01-20],
+*        which every ECU answers) and reads the answer.
+******************************************/
+obd_status_t ISO9141_KeepAlive(dataLink_if_t *self);
+#endif /* LIBOBD2_SPT_KEEP_ALIVE_SERVICE */
 
 #endif /* ISO9141_H */

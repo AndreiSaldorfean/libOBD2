@@ -9,6 +9,7 @@
 #include "dl_neg_test.h"
 #include "iso9141_neg_test.h"
 #include "libobd2_neg_test.h"
+#include "libobd2_config.h"
 #include "unity.h"
 
 /* ================================================= MACROS ================================================ */
@@ -22,9 +23,8 @@
  *
  * Positive tests (expected use) first, then negative (invalid input); inside each, driver -> datalink -> app,
  * so a platform whose drivers fail shows that before the layers built on them. */
-int PORT_RunTests(void)
+void PORT_RunTests(void)
 {
-    UNITY_BEGIN();
 
     /*================= POSITIVE TESTS =================*/
     /* ---- DRIVER ---- */
@@ -39,9 +39,9 @@ int PORT_RunTests(void)
     /* ---- APP ---- */
     RUN_TEST(test_pos_LIBOBD2_Init_0);
     RUN_TEST(test_pos_LIBOBD2_RequestService_0);
-#if 0 /* TODO(#96): keep-alive */
+#ifdef LIBOBD2_SPT_KEEP_ALIVE_SERVICE
     RUN_TEST(test_pos_LIBOBD2_RequestService_1);
-#endif /* TODO(#96) */
+#endif /* LIBOBD2_SPT_KEEP_ALIVE_SERVICE */
     RUN_TEST(test_pos_LIBOBD2_DtcToString_0);
 
     /*================= NEGATIVE TESTS =================*/
@@ -64,6 +64,4 @@ int PORT_RunTests(void)
     RUN_TEST(test_neg_LIBOBD2_RequestService_1);
     RUN_TEST(test_neg_LIBOBD2_RequestService_2);
     RUN_TEST(test_neg_LIBOBD2_RequestService_3);
-
-    return UNITY_END();
 }

@@ -23,6 +23,7 @@
 /* ================================================= MACROS ================================================ */
 #define DEFAULT_PORT      "/dev/ttyUSB0"
 #define RESPONSE_BUF_LEN  (64U)
+#define LOOP_PERIOD_S     (10U)  /* --loop: seconds between two reads, longer than P3 max */
 
 /* ======================================= TYPEDEFS, ENUMS, STRUCTS ======================================== */
 /* The data link tries every protocol on the same context, so it must fit any of them */
@@ -58,6 +59,10 @@ static obd_timing_ops_t tmrOps =
     .delay_ms           = TMR_DelayMs,
     .start_timeout      = TMR_StartTimeout,
     .stop_timeout       = TMR_StopTimeout,
+#ifdef LIBOBD2_SPT_KEEP_ALIVE_SERVICE
+    .start_periodic     = TMR_StartPeriodic,
+    .stop_periodic      = TMR_StopPeriodic,
+#endif /* LIBOBD2_SPT_KEEP_ALIVE_SERVICE */
     .is_timeout_expired = TMR_IsTimeoutExpired,
 };
 
@@ -190,7 +195,8 @@ static void usage(const char *prog)
     printf("usage: %s [--list] [--loop] [port]\n"
            "  port    serial device of the K-line adapter (default " DEFAULT_PORT ")\n"
            "  --list  list the serial ports and exit\n"
-           "  --loop  after the one-shot reads, poll the coolant temperature every second (Ctrl-C stops)\n",
+           "  --loop  after the one-shot reads, read the coolant temperature every 10 s; the keep-alive keeps the\n"
+           "          session open in between (Ctrl-C stops)\n",
            prog);
 }
 
@@ -256,10 +262,14 @@ int main(int argc, char **argv)
 
     (void)readCoolant();
 
-    /* Requests at least every second also keep the link alive (P3 max is 5 s) */
+    /* The reads are LOOP_PERIOD_S apart, longer than P3 max (5 s): the keep-alive keeps the session open
+     * in between. 1 s steps, so Ctrl-C stops within a second. */
     while (loop && !stopRequested)
     {
-        TMR_DelayMs(&tmrCtx, 1000U);
+        for (uint32_t sec = 0U; (sec < LOOP_PERIOD_S) && !stopRequested; sec++)
+        {
+            TMR_DelayMs(&tmrCtx, 1000U);
+        }
         if (!stopRequested)
         {
             (void)readCoolant();
@@ -268,6 +278,10 @@ int main(int argc, char **argv)
 
     ret = 0;
 exit:
+#ifdef LIBOBD2_SPT_KEEP_ALIVE_SERVICE
+    /* the keep-alive thread must not use the port while it closes */
+    (void)LibOBD2_StopKeepAlive(&obdCtx);
+#endif /* LIBOBD2_SPT_KEEP_ALIVE_SERVICE */
     UART_Deinit(&uartCtx);
     return ret;
 }

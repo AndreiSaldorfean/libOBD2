@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0](https://github.com/AndreiSaldorfean/libOBD2/releases/tag/v0.4.0) - 2026-11-30
+
+### Added
+
+- Keep-alive service (`LIBOBD2_SPT_KEEP_ALIVE_SERVICE`, on by default, `LIBOBD2_NO_KEEP_ALIVE_SERVICE` leaves it out): the library sends `01 00` whenever the line was idle for `LIBOBD2_KEEP_ALIVE_IDLE_MS`, so the ECU no longer drops an idle session after P3 max. It needs no OS. `LibOBD2_Init` hands `LibOBD2_KeepAliveTick` to the port's new, optional `start_periodic` / `stop_periodic` timer ops; a port without them leaves both NULL and the application calls `LibOBD2_KeepAliveTick` itself (main loop, timer ISR or task). `LibOBD2_StopKeepAlive` stops it. A keep-alive the ECU does not answer marks the session lost. See "Keeping the session open" in the README. A port that fills `obd_timing_ops_t` positionally and builds with `-Wmissing-field-initializers -Werror` adds `NULL, NULL` for the two new ops (designated initializers need nothing).
+- The stm32f4, stm32g4 and host_serial ports implement `start_periodic` / `stop_periodic` (stm32: TIM3 interrupt at the lowest priority, `periodicTimer*` fields in `timerCtx_t`, `tim3_isr` in the port's vector table; host_serial: a thread). The stm32f4 example's `TesterTask` connects, reads the coolant temperature every 10 s and logs every keep-alive in between.
+
+### Fixed
+
+- ISO 9141 5-baud init: W4 (ECU's inverted address) is timed from the tester's ~KB2 instead of from the end of the echo flush, so an ECU answering early in W4 is no longer rejected as too early (`OBD_ERR_5BAUD_INV_ADDR_NOT_RECVD` / `OBD_ERR_TIMEOUT_MIN`). It failed intermittently on host_serial, whose flush waits for the echo.
+- ISO 9141 5-baud init: the tester takes an ECU byte up to `ISO9141_RX_TOLERANCE_MS` (10 ms) before the W1 / W2 / W4 minimum. Those minimums bind the ECU; a car answering the sync byte 57-59 ms after the address (W1 min 60 ms) was rejected with `OBD_ERR_5BAUD_SYNC_NOT_RECVD`.
+- stm32f4 / stm32g4 UART ports: the receiver drops what it picked up while the TX pin switched between GPIO and USART (`UART_Init`, end of the 5-baud bit-bang). A stale overrun flag made the ECU's good sync byte come back as `OBD_ERR_UART_OVERRUN`.
+
+### Changed
+
+- Every request (`LibOBD2_RequestRaw`, `LibOBD2_RequestSupportedTids`, `LibOBD2_RequestO2SensorTest`, `LibOBD2_RequestMonitorTests`, `LibOBD2_RequestControl`, like `LibOBD2_RequestService` already did) returns `OBD_ERR_NOT_INITIALIZED` while the context is not connected, instead of sending on a session the ECU has dropped.
+- **Breaking:** the P1..P4 limits of ISO 9141-2 are the default (`LIBOBD2_STRICT_TIMING`); the 5 s maximums need `LIBOBD2_RELAXED_TIMING`. With P2 max at 5 s every unanswered request (e.g. a service the car does not support, asked by `LibOBD2_Init`) outlasted P3 max and the ECU dropped the session.
+- The stm32f4 and stm32g4 timer ports no longer use FreeRTOS: `delay_ms` busy-waits on the hardware counter (stm32g4 used `vTaskDelay`).
+
 ## [0.3.0](https://github.com/AndreiSaldorfean/libOBD2/releases/tag/v0.3.0) - 2026-11-30
 
 ### Changed

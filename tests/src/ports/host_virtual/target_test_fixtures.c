@@ -1,6 +1,8 @@
 /* ================================================ INCLUDES =============================================== */
 #include "target_test_fixtures.h"
 #include "port_conformance.h"
+#include "unit.h"
+#include "unity.h"
 
 /* ================================================= MACROS ================================================ */
 /* ============================================ LOCAL VARIABLES ============================================ */
@@ -23,5 +25,8 @@ void targetPreTestsInit()
 /* Traces land in test_results/ (uart_trace.h) */
 int targetRunTests(void)
 {
-    return PORT_RunTests();
+    UNITY_BEGIN();
+    PORT_RunTests();
+    UNIT_RunTests();
+    return UNITY_END();
 }

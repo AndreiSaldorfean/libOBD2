@@ -43,7 +43,14 @@ static timerCtx_t tmrCtx =
     .timer             = TIM2,
     .timerPrescaler    = TIM2_PRESCALER,
     .event             = TIM_EGR_UG,
-    .flag              = TIM_SR_UIF
+    .flag              = TIM_SR_UIF,
+#ifdef LIBOBD2_SPT_KEEP_ALIVE_SERVICE
+    /* keep-alive periodic timer: the port does the rest */
+    .periodicTimerClk  = RCC_TIM3,
+    .periodicTimer     = TIM3,
+    .periodicIrq       = NVIC_TIM3_IRQ,
+    .periodicPrescaler = 16999U,             /* 170 MHz / 17000 = 10 kHz */
+#endif /* LIBOBD2_SPT_KEEP_ALIVE_SERVICE */
 };
 
 static obd_timing_ops_t timerOps =
@@ -54,6 +61,10 @@ static obd_timing_ops_t timerOps =
         .is_timeout_expired = TMR_IsTimeoutExpired,
         .start_timeout      = TMR_StartTimeout,
         .stop_timeout       = TMR_StopTimeout,
+#ifdef LIBOBD2_SPT_KEEP_ALIVE_SERVICE
+        .start_periodic     = TMR_StartPeriodic,
+        .stop_periodic      = TMR_StopPeriodic,
+#endif /* LIBOBD2_SPT_KEEP_ALIVE_SERVICE */
 };
 
 static uart_ctx_t uartCtx =

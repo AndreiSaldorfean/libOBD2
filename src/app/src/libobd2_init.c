@@ -34,13 +34,20 @@ OBD2_STATIC obd_status_t LibOBD2_Init_Validate(obd_ctx_t *ctx)
 * title: LibOBD2_Init_Execute
 * brief: Connects the data link (protocol detection and init) and reads
 *        which sids / PIDs the ECU supports. The context only counts as
-*        connected once both worked.
+*        connected once both worked. With keep-alive on, a running tick is
+*        stopped first and started again once connected.
 ******************************************/
 OBD2_STATIC obd_status_t LibOBD2_Init_Execute(obd_ctx_t *ctx)
 {
     obd_status_t status = {0};
 
     ctx->connectionStatus = false;
+
+#ifdef LIBOBD2_SPT_KEEP_ALIVE_SERVICE
+    // A reconnect: no keep-alive may run while the line is set up again, and the connect owns the line
+    (void)LibOBD2_StopKeepAlive(ctx);
+    LibOBD2_LinkTakeUser(ctx);
+#endif /* LIBOBD2_SPT_KEEP_ALIVE_SERVICE */
 
     status = DL_Connect(ctx->pDataLink);
     OBD2_ASSERT_OK(status);
@@ -52,6 +59,15 @@ OBD2_STATIC obd_status_t LibOBD2_Init_Execute(obd_ctx_t *ctx)
     ctx->connectionStatus = true;
 
 exit:
+#ifdef LIBOBD2_SPT_KEEP_ALIVE_SERVICE
+    LibOBD2_LinkReleaseUser(ctx);
+    if (OBD_STATUS_OK == status.response)
+    {
+        // From here on the session is kept open while the application sends nothing
+        status = LibOBD2_StartKeepAlive(ctx);
+        ctx->connectionStatus = (OBD_STATUS_OK == status.response);
+    }
+#endif /* LIBOBD2_SPT_KEEP_ALIVE_SERVICE */
     return status;
 }
 

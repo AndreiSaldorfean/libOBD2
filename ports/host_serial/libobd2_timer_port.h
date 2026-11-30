@@ -10,6 +10,9 @@
 #include <stdbool.h>
 #include "statusRetCodes.h"
 #include "timing_if.h"
+#ifdef LIBOBD2_SPT_KEEP_ALIVE_SERVICE
+#include <pthread.h>
+#endif
 
 /* ================================================= MACROS ================================================ */
 /* ======================================= TYPEDEFS, ENUMS, STRUCTS ======================================== */
@@ -22,6 +25,14 @@ typedef struct
     void *timeoutUserData;
     bool timeoutActive;
     bool timeoutExpired;
+#ifdef LIBOBD2_SPT_KEEP_ALIVE_SERVICE
+    /* periodic callback on its own thread */
+    pthread_t periodicThread;
+    timing_callback_t periodicCallback;
+    void *periodicUserData;
+    uint32_t periodMs;
+    volatile bool periodicRunning;
+#endif /* LIBOBD2_SPT_KEEP_ALIVE_SERVICE */
 }serialTmrCtx_t;
 
 /* ============================================ INLINE FUNCTIONS =========================================== */
@@ -33,5 +44,9 @@ void TMR_DelayMs(void *pHandle, uint32_t delay_ms);
 obd_tmr_status_t TMR_StartTimeout(void *pHandle, uint32_t timeout_ms, timing_callback_t callback, void *pUserData);
 obd_tmr_status_t TMR_StopTimeout(void *pHandle);
 bool TMR_IsTimeoutExpired(void *pHandle);
+#ifdef LIBOBD2_SPT_KEEP_ALIVE_SERVICE
+obd_tmr_status_t TMR_StartPeriodic(void *pHandle, uint32_t period_ms, timing_callback_t callback, void *pUserData);
+obd_tmr_status_t TMR_StopPeriodic(void *pHandle);
+#endif /* LIBOBD2_SPT_KEEP_ALIVE_SERVICE */
 
 #endif /* KWP_TIMER_H */

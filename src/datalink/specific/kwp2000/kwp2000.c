@@ -410,4 +410,26 @@ obd_status_t KWP_RecvResponse(dataLink_if_t *self, obd_data_t *resp, size_t *dat
 exit:
     return status;
 }
+#ifdef LIBOBD2_SPT_KEEP_ALIVE_SERVICE
+/******************************************
+* title: KWP_KeepAlive
+* brief: Keeps the session open: TesterPresent ($3E, ISO 14230-3) and its
+*        answer. Untested until KWP2000 support lands.
+******************************************/
+obd_status_t KWP_KeepAlive(dataLink_if_t *self)
+{
+    const obd_data_t req = { .sid = 0x3EU };
+    obd_data_t resp = {0};
+    obd_status_t status = {0};
+    size_t len = 0;
+
+    status = KWP_SendRequest(self, &req, 1U);
+    OBD2_ASSERT_OK(status);
+    status = KWP_RecvResponse(self, &resp, &len);
+
+exit:
+    return status;
+}
+#endif /* LIBOBD2_SPT_KEEP_ALIVE_SERVICE */
+
 #endif /* LIBOBD2_SPT_KWP2000 */

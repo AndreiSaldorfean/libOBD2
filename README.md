@@ -100,6 +100,33 @@ LibOBD2_RequestService(&ctx, OBD_GET_COOLANT_TEMP, response, &len);
 
 Full wiring: see `examples/stm32f4/` and `ports/stm32f4/`.
 
+### Keeping the session open (keep-alive)
+
+An ISO 9141-2 ECU drops the session after **P3 max (5 s)** without a request. With the keep-alive service (on by default, `LIBOBD2_SPT_KEEP_ALIVE_SERVICE`) the library sends the protocol's keep-alive request (`01 00` on ISO 9141) whenever the line was idle for `LIBOBD2_KEEP_ALIVE_IDLE_MS`, so the application can stay quiet as long as it likes. It needs no OS.
+
+**Who runs it.** `LibOBD2_KeepAliveTick(&ctx)` has to run every `LIBOBD2_KEEP_ALIVE_TICK_MS`:
+
+- **Your port has `start_periodic` / `stop_periodic`** (in `obd_timing_ops_t`; `ports/stm32f4`, `ports/stm32g4`, `ports/host_serial` do): nothing to do. `LibOBD2_Init` hands the tick to the port once connected and stops it before a reconnect.
+- **It does not** (both NULL): call the tick yourself, always from the same context: your main loop, your own timer ISR, or one task.
+
+```c
+for (;;)
+{
+    LibOBD2_KeepAliveTick(&ctx);   /* returns at once unless the line was idle long enough */
+    /* ... your application ... */
+}
+```
+
+**The `start_periodic` contract** for your own port: call the callback every `period_ms`, from a context where the UART and `get_time_ms` keep working (a timer ISR at the lowest priority with a polled UART, a thread, a task), never again while it still runs (stop the timer on entry, restart it on exit), and make `stop_periodic` return only once it is not running. The callback runs one K-line exchange, up to `LIBOBD2_KEEP_ALIVE_EXCHANGE_MS` with an answering ECU (P2 max with a silent one).
+
+**Requests and the tick never overlap.** Each takes the line through a two-flag handshake in the context (no lock, no atomics): the tick skips while a request runs, a request waits (`delay_ms`) only while a tick is mid-exchange, which never happens when the tick runs in an ISR.
+
+**When the ECU does not answer** the keep-alive, the session is lost: `ctx.connectionStatus` turns false, every request returns `OBD_ERR_NOT_INITIALIZED` and the tick does nothing until `LibOBD2_Init` connects again.
+
+**Bare-metal limits** (tick in a timer ISR): the main loop and lowest-priority ISRs stall for one exchange every few seconds, the library must not be called from another ISR, and a watchdog has to allow for one exchange.
+
+**Multi-core.** If the tick and the requests can run on two cores at once (hosts, a dual-core ESP32 / RP2040 with the tick on the other core), define `LIBOBD2_MULTICORE` (a real memory fence in the handshake) or your own `LIBOBD2_BARRIER()` (e.g. `__DMB()`). On a single core nothing is needed.
+
 ---
 
 ## 📄 Single-header usage
@@ -130,7 +157,10 @@ Every other file just does `#include "libobd2.h"` and gets only the declarations
 |-------|--------|
 | `LIBOBD2_SPT_ISO9141` | ISO 9141-2 support (default when no `LIBOBD2_SPT_*` is defined) |
 | `LIBOBD2_SPT_KWP2000` | KWP2000 support (not implemented yet) |
-| `LIBOBD2_STRICT_TIMING` | P1..P4 limits from the standard instead of the relaxed 5 s maximums |
+| `LIBOBD2_NO_KEEP_ALIVE_SERVICE` | Leaves the keep-alive service out (`LIBOBD2_SPT_KEEP_ALIVE_SERVICE`, on by default) |
+| `LIBOBD2_KEEP_ALIVE_TICK_MS`, `LIBOBD2_KEEP_ALIVE_IDLE_MS`, `LIBOBD2_KEEP_ALIVE_EXCHANGE_MS` | Keep-alive tick period, idle time before a keep-alive, worst-case exchange (ms); their sum must stay below `P3_TIME_MAX` (checked at compile time) |
+| `LIBOBD2_MULTICORE` / `LIBOBD2_BARRIER()` | Memory fence of the keep-alive handshake when the tick and the requests run on two cores |
+| `LIBOBD2_RELAXED_TIMING` | P1..P4 maximums stretched to 5 s for bench testing (default: the ISO 9141-2 limits, `LIBOBD2_STRICT_TIMING`). A car drops the session after any unanswered request with it |
 | `P1_TIME_MIN` … `P4_TIME_MAX` | Override a single timing limit (ms) |
 | `SPT_FREERTOS` | FreeRTOS build, needs the FreeRTOS headers on the include path |
 | `SPT_TRACING` | Timing trace hooks, needs a `trace.h` (see `ports/<platform>/trace.h`) |

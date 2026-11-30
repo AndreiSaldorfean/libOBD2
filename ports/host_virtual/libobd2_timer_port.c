@@ -171,3 +171,21 @@ bool TMR_IsTimeoutExpired(void *pHandle)
 
     return event.expired;
 }
+
+#ifdef LIBOBD2_SPT_KEEP_ALIVE_SERVICE
+/******************************************
+* title: TMR_StartPeriodic / TMR_StopPeriodic
+* brief: no-ops on the single-threaded virtual clock.
+******************************************/
+obd_tmr_status_t TMR_StartPeriodic(void *pHandle, uint32_t period_ms, timing_callback_t callback, void *pUserData)
+{
+    (void)pHandle; (void)period_ms; (void)callback; (void)pUserData;
+    return OBD_TMR_OK;
+}
+
+obd_tmr_status_t TMR_StopPeriodic(void *pHandle)
+{
+    (void)pHandle;
+    return OBD_TMR_OK;
+}
+#endif /* LIBOBD2_SPT_KEEP_ALIVE_SERVICE */

@@ -6,6 +6,7 @@
 #include "FreeRTOSConfig.h"
 #include "task.h"
 #include "tusb.h"
+#include "libobd2_config.h" /* LIBOBD2_SPT_KEEP_ALIVE_SERVICE */
 
 void NMI_Handler(void) __attribute__((weak, alias("Default_Handler")));
 void MemManage_Handler(void) __attribute__((weak, alias("Default_Handler")));
@@ -56,6 +57,11 @@ void otg_fs_isr(void)
 /* TIM2 interrupt handler - defined in libobd2_timer_port.c */
 extern void tim2_isr(void);
 
+#ifdef LIBOBD2_SPT_KEEP_ALIVE_SERVICE
+/* TIM3 interrupt handler, the keep-alive tick (start_periodic) - defined in libobd2_timer_port.c */
+extern void tim3_isr(void);
+#endif /* LIBOBD2_SPT_KEEP_ALIVE_SERVICE */
+
 /* NOTE: Renamed vector_table to obd2VectorTable due to collision with libopencm3 */
 __attribute__((section(".isr_vector"))) void (*const isr_vector[])(void) = {
     (void (*)(void))(0x20000000 + 128 * 1024), // Initial stack pointer
@@ -74,7 +80,12 @@ __attribute__((section(".isr_vector"))) void (*const isr_vector[])(void) = {
     // External interrupts start here (IRQ 0-66)
     [16 ... 43] = Default_Handler,  // IRQ 0-27 default
     tim2_isr,                       // IRQ 28: TIM2
+#ifdef LIBOBD2_SPT_KEEP_ALIVE_SERVICE
+    tim3_isr,                       // IRQ 29: TIM3, keep-alive tick (libobd2_timer_port.c)
+    [46 ... 82] = Default_Handler,  // IRQ 30-66 default
+#else
     [45 ... 82] = Default_Handler,  // IRQ 29-66 default
+#endif /* LIBOBD2_SPT_KEEP_ALIVE_SERVICE */
     otg_fs_isr,                     // IRQ 67: USB OTG FS
     [84 ... 100] = Default_Handler, // Rest default
 };
