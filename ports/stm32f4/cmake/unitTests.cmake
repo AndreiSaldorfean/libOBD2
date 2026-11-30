@@ -1,8 +1,8 @@
 set(TEST_EXECUTABLE_SUFFIX ".elf")
-set(TEST_USE_ECU ON)
+set(TEST_USE_ECU OFF) # the board is the tester, a real ECU answers on the K-line (tests/src/ports/stm32f4/board_line.h)
 set(TEST_ADD_BIN_POST_BUILD ON)
 
-# STM32F4 test target executes RTOS-based test flows and needs FreeRTOS symbols.
+# The tests run without a scheduler, but the startup code (vector table, sysInit) uses FreeRTOS symbols.
 set(SPT_FREERTOS "ON" CACHE STRING "Support for FreeRTOS" FORCE)
 
 set(TINYUSB_ROOT ${CMAKE_SOURCE_DIR}/../examples/libs/tinyusb)
@@ -13,7 +13,6 @@ file(GLOB TEST_PLATFORM_STARTUP_SOURCES
 
 list(APPEND TEST_PLATFORM_SOURCES
     "${CMAKE_SOURCE_DIR}/../examples/libs/cmsis_device_f4/Source/Templates/system_stm32f4xx.c"
-    "${CMAKE_SOURCE_DIR}/src/ports/stm32f4/os/tasks.c"
     ${TEST_PLATFORM_STARTUP_SOURCES}
     ${TINYUSB_ROOT}/src/tusb.c
     ${TINYUSB_ROOT}/src/common/tusb_fifo.c
@@ -24,7 +23,6 @@ list(APPEND TEST_PLATFORM_SOURCES
 )
 
 list(APPEND TEST_PLATFORM_INCLUDES
-    ./src/ports/stm32f4/os/
     ../examples/libs/libopencm3/include/
     ../examples/libs/FreeRTOS-Kernel/include/
     ../examples/libs/FreeRTOS-Kernel/portable/GCC/ARM_CM4F/
@@ -53,3 +51,6 @@ get_filename_component(OPENCM3_LIB
 )
 
 list(APPEND TEST_PLATFORM_LINK_LIBS ${OPENCM3_LIB})
+
+include("${CMAKE_SOURCE_DIR}/cmake/portConformanceSources.cmake")
+include("${CMAKE_SOURCE_DIR}/cmake/unitSources.cmake")

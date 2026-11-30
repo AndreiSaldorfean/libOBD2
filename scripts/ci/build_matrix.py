@@ -56,7 +56,6 @@ CELLS = {
 # and reported as skipped; a failure here does not fail the matrix. When one builds again, the run
 # says so: remove it from this list in the PR that fixed it.
 KNOWN_BROKEN = {
-    "stm32f4-tests-flash-Debug": "#73",
     "stm32f4-tests-ram-Debug": "#73",
     "stm32g4-tests-flash-Debug": "#73",
 }
