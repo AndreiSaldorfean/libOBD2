@@ -18,6 +18,15 @@
 #define ISO9141_W4_INV_ADDR_TIME_MAX (200U)
 #define ISO9141_W5_TIME_MIN (300U)
 
+/* How much earlier than a W minimum the tester still takes an ECU byte during the 5-baud init. The minimums
+ * bind the ECU; rejecting a byte a few ms early gains nothing and fails against real cars (one answers the
+ * sync byte 57-59 ms after the address, W1 min is 60 ms). Can be overridden before including. */
+#ifndef ISO9141_RX_TOLERANCE_MS
+#define ISO9141_RX_TOLERANCE_MS (10U)
+#endif
+/* A W minimum as the tester checks it: ISO9141_RX_TOLERANCE_MS earlier, not below 0 */
+#define ISO9141_RX_MIN(wMin) (((wMin) > ISO9141_RX_TOLERANCE_MS) ? ((wMin) - ISO9141_RX_TOLERANCE_MS) : 0U)
+
 /* ======================================= TYPEDEFS, ENUMS, STRUCTS ======================================== */
 typedef struct
 {
