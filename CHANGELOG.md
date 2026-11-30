@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0](https://github.com/AndreiSaldorfean/libOBD2/releases/tag/v0.4.0) - 2026-11-30
+
 ### Added
 
 - Keep-alive service (`LIBOBD2_SPT_KEEP_ALIVE_SERVICE`, on by default, `LIBOBD2_NO_KEEP_ALIVE_SERVICE` leaves it out): the library sends `01 00` whenever the line was idle for `LIBOBD2_KEEP_ALIVE_IDLE_MS`, so the ECU no longer drops an idle session after P3 max. It needs no OS. `LibOBD2_Init` hands `LibOBD2_KeepAliveTick` to the port's new, optional `start_periodic` / `stop_periodic` timer ops; a port without them leaves both NULL and the application calls `LibOBD2_KeepAliveTick` itself (main loop, timer ISR or task). `LibOBD2_StopKeepAlive` stops it. A keep-alive the ECU does not answer marks the session lost. See "Keeping the session open" in the README. A port that fills `obd_timing_ops_t` positionally and builds with `-Wmissing-field-initializers -Werror` adds `NULL, NULL` for the two new ops (designated initializers need nothing).
