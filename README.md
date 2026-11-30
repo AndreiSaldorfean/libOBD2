@@ -130,7 +130,7 @@ Every other file just does `#include "libobd2.h"` and gets only the declarations
 |-------|--------|
 | `LIBOBD2_SPT_ISO9141` | ISO 9141-2 support (default when no `LIBOBD2_SPT_*` is defined) |
 | `LIBOBD2_SPT_KWP2000` | KWP2000 support (not implemented yet) |
-| `LIBOBD2_STRICT_TIMING` | P1..P4 limits from the standard instead of the relaxed 5 s maximums |
+| `LIBOBD2_RELAXED_TIMING` | P1..P4 maximums stretched to 5 s for bench testing (default: the ISO 9141-2 limits, `LIBOBD2_STRICT_TIMING`). A car drops the session after any unanswered request with it |
 | `P1_TIME_MIN` … `P4_TIME_MAX` | Override a single timing limit (ms) |
 | `SPT_FREERTOS` | FreeRTOS build, needs the FreeRTOS headers on the include path |
 | `SPT_TRACING` | Timing trace hooks, needs a `trace.h` (see `ports/<platform>/trace.h`) |

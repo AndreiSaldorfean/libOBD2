@@ -7,17 +7,12 @@
 #include "uart_if.h"
 #include <stddef.h>
 #include <string.h>
+#include "libobd2_config.h"
 
 /* ================================================= MACROS ================================================ */
-// Feature flags: define LIBOBD2_SPT_<PROTOCOL> before including to pick the
-// protocols. With none defined, ISO 9141-2 is built.
-#if !defined(LIBOBD2_SPT_ISO9141) && !defined(LIBOBD2_SPT_KWP2000)
-#define LIBOBD2_SPT_ISO9141
-#endif
-// LIBOBD2_SPT_KWP2000: not supported yet
 
-// Timing limits in ms. LIBOBD2_STRICT_TIMING selects the values from the
-// standard; by default the maximum limits are relaxed to 5 s. Each limit can be
+// Timing limits in ms. LIBOBD2_STRICT_TIMING (the default, libobd2_config.h) selects the values from the
+// standard; LIBOBD2_RELAXED_TIMING stretches the maximum limits to 5 s for bench testing. Each limit can be
 // overridden on its own by defining it before including.
 #if defined(LIBOBD2_STRICT_TIMING)
 #define LIBOBD2_P1_MAX_DEFAULT      (20U)

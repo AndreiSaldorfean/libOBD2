@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ISO 9141 5-baud init: the tester takes an ECU byte up to `ISO9141_RX_TOLERANCE_MS` (10 ms) before the W1 / W2 / W4 minimum. Those minimums bind the ECU; a car answering the sync byte 57-59 ms after the address (W1 min 60 ms) was rejected with `OBD_ERR_5BAUD_SYNC_NOT_RECVD`.
 - stm32f4 / stm32g4 UART ports: the receiver drops what it picked up while the TX pin switched between GPIO and USART (`UART_Init`, end of the 5-baud bit-bang). A stale overrun flag made the ECU's good sync byte come back as `OBD_ERR_UART_OVERRUN`.
 
+### Changed
+
+- **Breaking:** the P1..P4 limits of ISO 9141-2 are the default (`LIBOBD2_STRICT_TIMING`); the 5 s maximums need `LIBOBD2_RELAXED_TIMING`. With P2 max at 5 s every unanswered request (e.g. a service the car does not support, asked by `LibOBD2_Init`) outlasted P3 max and the ECU dropped the session.
+
 ## [0.3.0](https://github.com/AndreiSaldorfean/libOBD2/releases/tag/v0.3.0) - 2026-11-30
 
 ### Changed
