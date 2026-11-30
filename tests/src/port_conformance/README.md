@@ -119,3 +119,29 @@ host_serial has no tracer yet (#77): its `uart_trace.h` makes the calls do nothi
 ```sh
 pulseview -i test_results/test_pos_DL_Connect_0.vcd -I vcd
 ```
+
+## Running it and reading the output
+
+One test binary runs this suite and the unit tests (`tests/src/unit/`). Where the Unity output goes is
+picked with `TEST_OUTPUT` (`tests/src/test_output.h`), e.g. `scripts/gen.py --app tests --set TEST_OUTPUT=ram`:
+
+| `TEST_OUTPUT` | Output |
+|---|---|
+| `auto` (default) | `stdout` on hosts and on a target built with `LOGGING=ON`, `ram` on a target without it |
+| `stdout` | the terminal (hosts), the USB CDC console (stm32, needs `LOGGING=ON`; the run waits for a terminal) |
+| `ram` | a ring buffer on the target, printed over the debug probe without halting it: `python3 scripts/target_test_log.py builds/tests_flash_Debug/test.elf --wait` |
+| `none` | dropped |
+
+A new backend (SWO, a spare UART, semihosting) is one more branch in `tests/src/test_output.c`.
+
+On a target (stm32f4 so far, #73 for the others): build, flash, read the output.
+
+```bash
+python3 scripts/gen.py --app tests --platform stm32f4
+cmake --build builds/tests_flash_Debug
+openocd -f interface/stlink.cfg -f target/stm32f4x.cfg -c "program builds/tests_flash_Debug/test.elf verify reset exit"
+python3 scripts/target_test_log.py builds/tests_flash_Debug/test.elf --wait   # exit 0: no failure
+```
+
+The board is the tester: USART1 (PA9 / PA10) behind a K-line transceiver, a real ECU on the other side
+(`tests/src/ports/stm32f4/board_line.h`).

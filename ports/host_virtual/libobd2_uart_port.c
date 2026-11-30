@@ -170,15 +170,27 @@ obd_uart_rx_status_t UART_RecvByte(void* handle, uint8_t *recv_buffer)
 
 /******************************************
 * title: UART_FlushRx
-* brief: Not implemented: the virtual line has no echo to drop yet.
+* brief: Drops every byte that is on the line by now (the tester's echo and
+*        anything not read yet), as a real UART flush drops its RX buffer.
+*        Bytes queued for later (an ECU answer still to come) stay, in order.
 ******************************************/
 void UART_FlushRx(void* handle)
 {
-    // TODO: Try to simulate this case. It might be needed only
-    // when 5Baud init is in progress because then maybe the KLINE
-    // is not held high/ low or the ecu is not open-colector so the
-    // echo happens.
-    (void)handle;
+    virtUartLinkCtx_t *ctx = (virtUartLinkCtx_t *)handle;
+    uartEvent_t event = {0};
+    uint16_t count = 0;
+
+    OBD2_DEBUG_ASSERT((NULL != ctx) && (NULL != ctx->tmrHandle));
+
+    count = q_getCount(&ctx->eventQueue);
+    for (uint16_t idx = 0; idx < count; idx++)
+    {
+        (void)q_pop(&ctx->eventQueue, &event);
+        if (event.timeReceived > ctx->tmrHandle->timeNow)
+        {
+            (void)q_push(&ctx->eventQueue, &event);
+        }
+    }
 }
 
 /******************************************

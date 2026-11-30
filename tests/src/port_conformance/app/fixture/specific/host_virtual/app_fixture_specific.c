@@ -41,6 +41,10 @@ static obd_timing_ops_t tmrOps =
     .is_timeout_expired = TMR_IsTimeoutExpired,
     .start_timeout      = TMR_StartTimeout,
     .stop_timeout       = TMR_StopTimeout,
+#ifdef LIBOBD2_SPT_KEEP_ALIVE_SERVICE
+    .start_periodic     = TMR_StartPeriodic,
+    .stop_periodic      = TMR_StopPeriodic,
+#endif /* LIBOBD2_SPT_KEEP_ALIVE_SERVICE */
 };
 
 static obd_uart_ops_t uartOps =
@@ -68,14 +72,15 @@ static bool keepLine(void *handle)
 }
 
 /* Queues one ECU frame 48 6B 12 <data> <cs>: the format byte P2 min after 'reqEnd' (the virtual time at
- * which the tester stopped talking), the rest ECU_BYTE_GAP apart. Returns the virtual time at which the
- * tester has read the whole frame. */
+ * which the tester stopped talking), the rest ECU_BYTE_GAP apart; the clock is left where it was. Returns the
+ * virtual time at which the tester has read the whole frame. */
 static uint32_t queueEcuFrame(uint32_t reqEnd, const uint8_t *data, size_t dataLen)
 {
     uint8_t frame[HDR_LEN + sizeof(obd_data_t) + 1u] = {0};
     obd_data_t obdData = {0};
     size_t frameLen = 0;
     const uint32_t firstByteTime = reqEnd + P2_TIME_MIN;
+    const uint32_t now = appFx.line.timer.timeNow;
     uint32_t firstPoll = 0u;
 
     memcpy(&obdData, data, dataLen);
@@ -91,7 +96,7 @@ static uint32_t queueEcuFrame(uint32_t reqEnd, const uint8_t *data, size_t dataL
         appFx.line.timer.timeNow = firstByteTime + (uint32_t)idx * ECU_BYTE_GAP;
         UART_WriteByte(&appFx.line.uart, frame[idx]);
     }
-    appFx.line.timer.timeNow = 0u;
+    appFx.line.timer.timeNow = now;
 
     /* first poll that sees the format byte, then one poll per byte */
     firstPoll = reqEnd + ((P2_TIME_MIN / TIME_STEP) + 1u) * TIME_STEP;
@@ -164,7 +169,7 @@ void APPFX_PreRequestSetUpPlatformSpecific(libobd2_sid_t obdSid)
     const libobd2_service_t *service = &libobd2Services[obdSid];
     const ecu_libobd2_service_t *answer = NULL;
     const libobd2_data_t *request = NULL;
-    uint32_t time = 0u;
+    uint32_t time = appFx.line.timer.timeNow; /* the tester starts the service now */
 
     /* the tester sends every request of the service, the simulator answers each with every message back
      * to back; requests the simulator does not answer get nothing */

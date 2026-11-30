@@ -13,6 +13,10 @@ static obd_timing_ops_t tmrOps =
     .is_timeout_expired = TMR_IsTimeoutExpired,
     .start_timeout      = TMR_StartTimeout,
     .stop_timeout       = TMR_StopTimeout,
+#ifdef LIBOBD2_SPT_KEEP_ALIVE_SERVICE
+    .start_periodic     = TMR_StartPeriodic,
+    .stop_periodic      = TMR_StopPeriodic,
+#endif /* LIBOBD2_SPT_KEEP_ALIVE_SERVICE */
 };
 
 static obd_uart_ops_t uartOps =
@@ -31,9 +35,21 @@ static obd_uart_ops_t uartOps =
 /* ================================================ MODULE API ============================================= */
 void APPFX_SetUpLinePlatformSpecific(void)
 {
-    appFx.line.timer = (serialTmrCtx_t){0};
-    appFx.line.pUart = SERIAL_LINE_Uart();
-    TEST_ASSERT_EQUAL(OBD_TMR_OK, TMR_Init(&appFx.line.timer));
+    static bool lineReady = false;
+
+    /* The session LibOBD2_Init opened is kept from test to test, and with it the timer that runs its
+     * keep-alive thread: the timer is set up once. The thread is paused while a test sets up, so it never
+     * talks while appFx is rewritten (APPFX_ConnectPlatformSpecific resumes it). */
+    if (!lineReady)
+    {
+        appFx.line.timer = (serialTmrCtx_t){0};
+        appFx.line.pUart = SERIAL_LINE_Uart();
+        TEST_ASSERT_EQUAL(OBD_TMR_OK, TMR_Init(&appFx.line.timer));
+        lineReady = true;
+    }
+#ifdef LIBOBD2_SPT_KEEP_ALIVE_SERVICE
+    (void)TMR_StopPeriodic(&appFx.line.timer);
+#endif /* LIBOBD2_SPT_KEEP_ALIVE_SERVICE */
 
     appFx.uartIf = (obd_uart_if_t){ .pUartOps = &uartOps, .pUartHandle = appFx.line.pUart };
     appFx.tmrIf  = (obd_tmr_if_t){ .pTimingOps = &tmrOps, .pTimingHandle = &appFx.line.timer };
@@ -43,10 +59,8 @@ void APPFX_ConnectPlatformSpecific(void)
 {
     obd_status_t status = {0};
 
-    /* What the car supports is only known from LibOBD2_Init: keep the session it opened and open a new
-     * one when there is none.
-     * TODO: the car drops the session after P3 max without a request; until the session is kept alive
-     * (#96) a test that runs after a long pause fails on its first request. */
+    /* What the car supports is only known from LibOBD2_Init: keep the session it opened (its keep-alive
+     * resumed) and open a new one when there is none. */
     if (!appFx.ctx.connectionStatus)
     {
         APPFX_SetUpConnection(ISO9141);
@@ -55,6 +69,13 @@ void APPFX_ConnectPlatformSpecific(void)
         TEST_ASSERT_EQUAL_HEX16_MESSAGE(OBD_STATUS_OK, status.response, "LibOBD2_Init against the ECU");
         TEST_ASSERT_EQUAL_HEX16_MESSAGE(OBD_STATUS_OK, status.timeout, "LibOBD2_Init against the ECU");
     }
+#ifdef LIBOBD2_SPT_KEEP_ALIVE_SERVICE
+    else
+    {
+        TEST_ASSERT_EQUAL(OBD_TMR_OK, TMR_StartPeriodic(&appFx.line.timer, LIBOBD2_KEEP_ALIVE_TICK_MS,
+                                                        LibOBD2_KeepAliveTick, &appFx.ctx));
+    }
+#endif /* LIBOBD2_SPT_KEEP_ALIVE_SERVICE */
 }
 
 void APPFX_PreInitSetUpPlatformSpecific(void)

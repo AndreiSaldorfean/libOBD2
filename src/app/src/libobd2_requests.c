@@ -38,6 +38,7 @@ OBD2_STATIC const size_t libobd2PidFormulaCnt = sizeof(libobd2PidFormulas) / siz
 /* ============================================ GLOBAL VARIABLES =========================================== */
 /* ======================================= LOCAL FUNCTION DECLARATIONS ===================================== */
 OBD2_STATIC obd_status_t LibOBD2_DispatchSid(obd_ctx_t* ctx, const libobd2_service_t *libobd2Service, libobd2_data_t* response, size_t respCap, size_t * respLen);
+OBD2_STATIC obd_status_t LibOBD2_DispatchSid_Unlocked(obd_ctx_t* ctx, const libobd2_service_t *libobd2Service, libobd2_data_t* response, size_t respCap, size_t * respLen);
 OBD2_STATIC bool LibOBD2_IsSilentP2(obd_status_t status);
 OBD2_STATIC bool LibOBD2_IsDtcSid(uint8_t sid);
 OBD2_STATIC const libobd2_data_t *LibOBD2_LastRequest(const libobd2_service_t *libobd2Service);
@@ -99,6 +100,35 @@ OBD2_STATIC const libobd2_data_t *LibOBD2_LastRequest(const libobd2_service_t *l
 *        response (at most respCap), following its transfer protocol.
 ******************************************/
 OBD2_STATIC obd_status_t LibOBD2_DispatchSid(obd_ctx_t* ctx, const libobd2_service_t *libobd2Service, libobd2_data_t* response, size_t respCap, size_t * respLen)
+{
+    obd_status_t status = {0};
+
+#ifdef LIBOBD2_SPT_KEEP_ALIVE_SERVICE
+    /* Every request goes through here: it takes the line from the keep-alive (which can never send in the
+     * middle of a request) and restarts the idle time */
+    LibOBD2_LinkTakeUser(ctx);
+#endif /* LIBOBD2_SPT_KEEP_ALIVE_SERVICE */
+
+    /* LibOBD2_Init has to connect first, and a session the ECU dropped needs a new LibOBD2_Init */
+    status.response = OBD_ERR_NOT_INITIALIZED;
+    OBD2_IF_COND_GOTO_EXIT(!ctx->connectionStatus);
+    status.response = OBD_STATUS_OK;
+
+    status = LibOBD2_DispatchSid_Unlocked(ctx, libobd2Service, response, respCap, respLen);
+
+exit:
+#ifdef LIBOBD2_SPT_KEEP_ALIVE_SERVICE
+    LibOBD2_LinkReleaseUser(ctx);
+#endif /* LIBOBD2_SPT_KEEP_ALIVE_SERVICE */
+
+    return status;
+}
+
+/******************************************
+* title: LibOBD2_DispatchSid_Unlocked
+* brief: LibOBD2_DispatchSid without taking the link from the keep-alive.
+******************************************/
+OBD2_STATIC obd_status_t LibOBD2_DispatchSid_Unlocked(obd_ctx_t* ctx, const libobd2_service_t *libobd2Service, libobd2_data_t* response, size_t respCap, size_t * respLen)
 {
     dataLink_if_t *pDataLink = NULL;
     const libobd2_data_t *pServiceRequests = NULL;

@@ -86,24 +86,23 @@ void test_pos_LIBOBD2_RequestService_0(void)
     TEST_ASSERT_INT16_WITHIN((COOLANT_TEMP_MAX - COOLANT_TEMP_MIN) / 2, (COOLANT_TEMP_MAX + COOLANT_TEMP_MIN) / 2, temp);
 }
 
-#if 0 /* TODO(#96): enable once LibOBD2_SetKeepAlive keeps the session open */
+#ifdef LIBOBD2_SPT_KEEP_ALIVE_SERVICE
 /******************************************************************
  * - brief:       The session survives an idle time longer than P3 max
  * - description: The ECU drops the session when it gets no request
- *                for P3 max (5 s). With keep-alive on, the library
- *                sends 01 00 while the line is idle, so a request
- *                after the pause is still answered without a new
- *                5-baud init.
- *                host_virtual: the virtual half must queue the second
- *                answer from the current time instead of rewinding the
- *                clock, and the ECU simulator must drop the session
- *                after P3 max, for this test to mean anything there.
+ *                for P3 max (5 s). LibOBD2_Init started the port's
+ *                periodic tick (start_periodic), which sends 01 00
+ *                while the line is idle, so a request after the pause
+ *                is still answered without a new 5-baud init.
+ *                It proves the port's start_periodic runs the tick:
+ *                host_serial against the car. host_virtual has no
+ *                periodic timer (the unit tests run the tick there)
+ *                and its ECU simulator never drops the session.
  * - steps:
- *     1. Keep-alive on
- *     2. Tester: 68 6A F1 01 05 CS        ECU: 48 6B 12 41 05 A CS
- *     3. Idle for P3 max + 1 s
- *     4. Tester: 68 6A F1 01 05 CS        ECU: 48 6B 12 41 05 A CS
- *     5. Both requests OK, the context still connected
+ *     1. Tester: 68 6A F1 01 05 CS        ECU: 48 6B 12 41 05 A CS
+ *     2. Idle for P3 max + 1 s (the tick sends 01 00 meanwhile)
+ *     3. Tester: 68 6A F1 01 05 CS        ECU: 48 6B 12 41 05 A CS
+ *     4. Both requests OK, the context still connected
  ******************************************************************/
 void test_pos_LIBOBD2_RequestService_1(void)
 {
@@ -114,28 +113,24 @@ void test_pos_LIBOBD2_RequestService_1(void)
     APPFX_SetUpLine();
 
     /* 1. */
-    TEST_ASSERT_EQUAL_HEX16(OBD_STATUS_OK, LibOBD2_SetKeepAlive(&appFx.ctx, true).response);
-
-    /* 2. */
     APPFX_PreRequestSetUpPlatformSpecific(OBD_GET_COOLANT_TEMP);
     status = LibOBD2_RequestService(&appFx.ctx, OBD_GET_COOLANT_TEMP, response, &responseLen);
     TEST_ASSERT_EQUAL_HEX16(OBD_STATUS_OK, status.response);
     TEST_ASSERT_EQUAL_HEX16(OBD_STATUS_OK, status.timeout);
 
-    /* 3. */
+    /* 2. */
     appFx.tmrIf.pTimingOps->delay_ms(appFx.tmrIf.pTimingHandle, P3_TIME_MAX + 1000u);
 
-    /* 4. */
+    /* 3. */
     APPFX_PreRequestSetUpPlatformSpecific(OBD_GET_COOLANT_TEMP);
     status = LibOBD2_RequestService(&appFx.ctx, OBD_GET_COOLANT_TEMP, response, &responseLen);
 
-    /* 5. */
+    /* 4. */
     TEST_ASSERT_EQUAL_HEX16(OBD_STATUS_OK, status.response);
     TEST_ASSERT_EQUAL_HEX16(OBD_STATUS_OK, status.timeout);
     TEST_ASSERT_TRUE(appFx.ctx.connectionStatus);
-    TEST_ASSERT_EQUAL_HEX16(OBD_STATUS_OK, LibOBD2_SetKeepAlive(&appFx.ctx, false).response);
 }
-#endif /* TODO(#96) */
+#endif /* LIBOBD2_SPT_KEEP_ALIVE_SERVICE */
 
 /******************************************************************
  * - brief:       DTCs are displayed as ISO 15031-5 shows them

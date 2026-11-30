@@ -11,6 +11,7 @@
 
 /* ================================================ INCLUDES =============================================== */
 #include "statusRetCodes.h"
+#include "libobd2_config.h" /* LIBOBD2_SPT_KEEP_ALIVE_SERVICE */
 #include <stdint.h>
 #include <stdbool.h>
 
@@ -94,6 +95,25 @@ typedef struct
      *         (always false once stop_timeout was called)
      */
     bool (*is_timeout_expired)(void *pHandle);
+
+#ifdef LIBOBD2_SPT_KEEP_ALIVE_SERVICE
+    /* Keep-alive (LIBOBD2_SPT_KEEP_ALIVE_SERVICE). Both are optional: leave them NULL and call
+     * LibOBD2_KeepAliveTick yourself (main loop, your own timer ISR, one task) every LIBOBD2_KEEP_ALIVE_TICK_MS. */
+
+    /**
+     * @brief Call callback(pUserData) every period_ms until stop_periodic. Independent of start_timeout.
+     *
+     * The callback runs one K-line exchange (up to LIBOBD2_KEEP_ALIVE_EXCHANGE_MS, P2 max with a silent ECU)
+     * and may busy-wait on the UART and get_time_ms:
+     *   - call it where the UART and the time base keep working (e.g. lowest interrupt priority, a task)
+     *   - never call it again while it is still running (e.g. stop the timer on entry, restart it on exit)
+     */
+    obd_tmr_status_t (*start_periodic)(void *pHandle, uint32_t period_ms,
+                                       timing_callback_t callback, void *pUserData);
+
+    /** @brief Stop the periodic callback; returns only once the callback is not running anymore */
+    obd_tmr_status_t (*stop_periodic)(void *pHandle);
+#endif /* LIBOBD2_SPT_KEEP_ALIVE_SERVICE */
 
 } obd_timing_ops_t;
 

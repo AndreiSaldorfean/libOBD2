@@ -21,6 +21,7 @@
 /* ======================================= LOCAL FUNCTION DECLARATIONS ===================================== */
 static obd_uart_rx_status_t UART_RxErrorFromStatus(uint32_t isr);
 
+static void UART_DropRx(const uart_ctx_t *ctx);
 static bool UART_Init_Validate(const uart_ctx_t *ctx);
 static void UART_Init_Execute(const uart_ctx_t *ctx);
 
@@ -52,6 +53,24 @@ static obd_uart_rx_status_t UART_RxErrorFromStatus(uint32_t isr)
     }
 
     return rxStatus;
+}
+
+/******************************************
+* title: UART_DropRx
+* brief: Drops the pending byte and clears the receive error flags. Called
+*        whenever the USART takes the pins over: what it saw meanwhile is the
+*        pin switching and the tester's own bit-banged echo, and a stale ORE
+*        would otherwise be reported with the next good byte (the ECU's sync
+*        0x55 came back as OBD_ERR_UART_OVERRUN).
+******************************************/
+static void UART_DropRx(const uart_ctx_t *ctx)
+{
+    /* With the FIFO disabled at most one byte is pending in RDR */
+    while ((USART_ISR(ctx->usartNum) & USART_ISR_RXNE))
+    {
+        (void)usart_recv(ctx->usartNum);
+    }
+    USART_ICR(ctx->usartNum) = UART_RX_ERROR_CLEAR;
 }
 
 /******************************************
@@ -94,6 +113,8 @@ static void UART_Init_Execute(const uart_ctx_t *ctx)
     gpio_mode_setup(ctx->gpio, GPIO_MODE_AF, GPIO_PUPD_NONE, ctx->usartRxPin);
 
     gpio_set_output_options(ctx->gpio, ctx->gpioOutType, ctx->gpioOutSpeed ,ctx->usartTxPin);
+
+    UART_DropRx(ctx);
 
     trace_init();
 }
@@ -253,6 +274,8 @@ void UART_SwitchMode(void* handle, uint8_t mode)
             gpio_set_af(ctx->gpio, UART_GPIO_AF, ctx->usartTxPin);
             // Re-enable USART
             usart_enable(ctx->usartNum);
+            // Drop what the receiver picked up while the pin switched
+            UART_DropRx(ctx);
             break;
         }
         default:

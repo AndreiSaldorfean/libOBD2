@@ -29,6 +29,9 @@ int main(void)
     };
     obd_timing_ops_t timingOps = {
         Tmr_Init, Tmr_GetTimeMs, Tmr_DelayMs, Tmr_StartTimeout, Tmr_StopTimeout, Tmr_IsTimeoutExpired
+#ifdef LIBOBD2_SPT_KEEP_ALIVE_SERVICE
+        , NULL, NULL /* no periodic timer: the application would call LibOBD2_KeepAliveTick */
+#endif
     };
     obd_uart_if_t uartIf = {0};
     obd_tmr_if_t tmrIf = {0};

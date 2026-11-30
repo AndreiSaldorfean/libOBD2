@@ -1,6 +1,5 @@
 /* ================================================ INCLUDES =============================================== */
 #include "libobd2.h"
-#include "projdefs.h"
 #include "libobd2_timer_port.h"
 #include <stddef.h>
 #include "libopencm3/cm3/cortex.h"
@@ -10,9 +9,6 @@
 #include "libopencm3/stm32/g4/timer.h"
 #include "statusRetCodes.h"
 #include "utils.h"
-#include "FreeRTOSConfig.h"
-#include "FreeRTOS.h"
-#include "task.h"
 
 /* ================================================= MACROS ================================================ */
 /*
@@ -160,18 +156,22 @@ uint32_t TMR_GetTimeMs(void *pHandle)
 
 /******************************************
 * title: TMR_DelayMs
-* brief: Blocks the calling task for delay_ms and lets the other tasks run.
+* brief: Waits delay_ms, busy-polling the hardware counter for exact ms
+*        timing.
 ******************************************/
 void TMR_DelayMs(void *pHandle, uint32_t delay_ms)
 {
-    (void)pHandle;
+    timerCtx_t *ctx = (timerCtx_t *)pHandle;
+    uint32_t start_us = 0;
+    uint32_t delay_us = delay_ms * TMR_US_PER_MS;
 
-    /* Block this task and yield CPU to the other task.
-     * vTaskDelay suspends the caller for the requested number of ticks,
-     * allowing the scheduler to run the peer task freely during the wait.
-     * This replaces the previous busy-wait which starved the other task
-     * for the full duration of every P2/P3/P4 delay. */
-    vTaskDelay(pdMS_TO_TICKS(delay_ms));
+    OBD2_DEBUG_ASSERT(NULL != ctx);
+
+    start_us = TMR_GetTimeUs(ctx);
+
+    /* Busy-waits on the hardware counter: exact ms timing, no OS needed, and safe in the keep-alive ISR.
+     * An RTOS application that wants to yield instead wraps delay_ms in its own port. */
+    while ((TMR_GetTimeUs(ctx) - start_us) < delay_us);
 }
 
 /******************************************
@@ -245,3 +245,108 @@ bool TMR_IsTimeoutExpired(void *pHandle)
 
     return ctx->timeout_expired;
 }
+
+#ifdef LIBOBD2_SPT_KEEP_ALIVE_SERVICE
+/* =============================================== KEEP-ALIVE ============================================== */
+#define TMR_PERIODIC_TICKS_PER_MS (10U)    /* the periodic timer counts at 10 kHz: 16-bit ARR covers up to 6.5 s */
+#define TMR_PERIODIC_IRQ_PRIO     (0xF0U)  /* lowest priority (4 priority bits): only thread mode waits for it */
+
+/* The vector table calls tim3_isr() without arguments, so the port remembers the one context it serves:
+ * one periodic timer serves one context (TMR_StartPeriodic refuses a second one). */
+static timerCtx_t *volatile pPeriodicCtx = NULL;
+
+/******************************************
+* title: tim3_isr
+* brief: The port's periodic ISR. Runs the library's callback (one K-line
+*        exchange, up to ~150 ms) directly. The UART is polled and the time
+*        base is a free-running counter, so the exchange needs no other
+*        interrupt. The timer is stopped while the callback runs, so the ISR
+*        cannot queue up behind itself; the next tick comes one full period
+*        after the exchange ended.
+*        Its name is fixed by the vector table, so the periodic timer is
+*        TIM3 (periodicTimer / periodicIrq must name it).
+******************************************/
+void tim3_isr(void)
+{
+    timerCtx_t *ctx = pPeriodicCtx;
+
+    timer_disable_counter(TIM3);
+    timer_clear_flag(TIM3, TIM_SR_UIF);
+
+    if ((NULL != ctx) && (NULL != ctx->periodicCallback))
+    {
+        ctx->periodicCallback(ctx->periodicUserData);
+
+        timer_set_counter(ctx->periodicTimer, 0U);
+        timer_enable_counter(ctx->periodicTimer);
+    }
+}
+
+/******************************************
+* title: TMR_StartPeriodic
+* brief: (Re)starts the periodic timer with an update interrupt every
+*        period_ms, at the lowest interrupt priority.
+******************************************/
+obd_tmr_status_t TMR_StartPeriodic(void *pHandle, uint32_t period_ms, timing_callback_t callback, void *pUserData)
+{
+    timerCtx_t *ctx = (timerCtx_t *)pHandle;
+    obd_tmr_status_t tmrStatus = OBD_TMR_ERR_INVALID_ARG;
+
+    OBD2_IF_COND_GOTO_EXIT((NULL == ctx) || (NULL == callback) || (0U == period_ms));
+    OBD2_IF_COND_GOTO_EXIT((period_ms * TMR_PERIODIC_TICKS_PER_MS) > 0x10000U);
+    OBD2_IF_COND_GOTO_EXIT((TIM3 != ctx->periodicTimer) || (NVIC_TIM3_IRQ != ctx->periodicIrq));
+    /* TIM3 already serves another context */
+    OBD2_IF_COND_GOTO_EXIT((NULL != pPeriodicCtx) && (ctx != pPeriodicCtx));
+
+    (void)TMR_StopPeriodic(ctx);
+
+    ctx->periodicCallback = callback;
+    ctx->periodicUserData = pUserData;
+    pPeriodicCtx          = ctx;
+
+    rcc_periph_clock_enable(ctx->periodicTimerClk);
+    timer_set_prescaler(ctx->periodicTimer, ctx->periodicPrescaler);
+    timer_continuous_mode(ctx->periodicTimer);
+    timer_set_period(ctx->periodicTimer, (period_ms * TMR_PERIODIC_TICKS_PER_MS) - 1U);
+    timer_generate_event(ctx->periodicTimer, TIM_EGR_UG);
+    timer_clear_flag(ctx->periodicTimer, TIM_SR_UIF);
+    timer_set_counter(ctx->periodicTimer, 0U);
+    timer_enable_irq(ctx->periodicTimer, TIM_DIER_UIE);
+    nvic_set_priority(ctx->periodicIrq, TMR_PERIODIC_IRQ_PRIO);
+    nvic_enable_irq(ctx->periodicIrq);
+    timer_enable_counter(ctx->periodicTimer);
+    tmrStatus = OBD_TMR_OK;
+
+exit:
+    return tmrStatus;
+}
+
+/******************************************
+* title: TMR_StopPeriodic
+* brief: Stops the periodic timer. Called from thread mode, it can never
+*        overlap the ISR (the ISR runs to the end before thread mode resumes).
+******************************************/
+obd_tmr_status_t TMR_StopPeriodic(void *pHandle)
+{
+    timerCtx_t *ctx = (timerCtx_t *)pHandle;
+
+    OBD2_DEBUG_ASSERT(NULL != ctx);
+
+    /* A context without a periodic timer has nothing to stop */
+    if (0U == ctx->periodicTimer)
+    {
+        return OBD_TMR_OK;
+    }
+
+    nvic_disable_irq(ctx->periodicIrq);
+    timer_disable_irq(ctx->periodicTimer, TIM_DIER_UIE);
+    timer_disable_counter(ctx->periodicTimer);
+    ctx->periodicCallback = NULL;
+    if (ctx == pPeriodicCtx)
+    {
+        pPeriodicCtx = NULL;
+    }
+
+    return OBD_TMR_OK;
+}
+#endif /* LIBOBD2_SPT_KEEP_ALIVE_SERVICE */

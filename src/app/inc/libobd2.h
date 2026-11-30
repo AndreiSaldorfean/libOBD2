@@ -25,6 +25,28 @@
 #define MAX_NUM_OF_ECUS     (1)
 #define LIBOBD2_PID_RANGES  (8U)    /* bitmaps 0x00, 0x20, ... 0xE0 cover PIDs 0x01..0xFF */
 
+#ifdef LIBOBD2_SPT_KEEP_ALIVE_SERVICE
+/* Keep-alive (LibOBD2_KeepAliveTick). Each can be overridden by defining it before including.
+ *   TICK_MS:     how often the tick runs (start_periodic period, or how often you call it yourself)
+ *   IDLE_MS:     how long the line may be idle before the tick sends the protocol's keep-alive request
+ *   EXCHANGE_MS: worst-case keep-alive exchange with an ECU that keeps the protocol timing
+ *                (ISO 9141: P3 min + 6 bytes with P4 + P2 max 50 ms + answer bytes with P1 max 20 ms)
+ * The ECU drops the session after P3 max without a request, so the worst case IDLE + TICK + EXCHANGE
+ * (the line went idle just after a tick) has to stay below it. */
+#ifndef LIBOBD2_KEEP_ALIVE_TICK_MS
+#define LIBOBD2_KEEP_ALIVE_TICK_MS      (1000U)
+#endif
+#ifndef LIBOBD2_KEEP_ALIVE_IDLE_MS
+#define LIBOBD2_KEEP_ALIVE_IDLE_MS      (P3_TIME_MAX / 2U)
+#endif
+#ifndef LIBOBD2_KEEP_ALIVE_EXCHANGE_MS
+#define LIBOBD2_KEEP_ALIVE_EXCHANGE_MS  (400U)
+#endif
+#if ((LIBOBD2_KEEP_ALIVE_IDLE_MS + LIBOBD2_KEEP_ALIVE_TICK_MS + LIBOBD2_KEEP_ALIVE_EXCHANGE_MS) >= P3_TIME_MAX)
+#error "LIBOBD2_KEEP_ALIVE_IDLE_MS + LIBOBD2_KEEP_ALIVE_TICK_MS + LIBOBD2_KEEP_ALIVE_EXCHANGE_MS must stay below P3_TIME_MAX"
+#endif
+#endif /* LIBOBD2_SPT_KEEP_ALIVE_SERVICE */
+
 /* ======================================= TYPEDEFS, ENUMS, STRUCTS ======================================== */
 typedef struct
 {
@@ -34,6 +56,13 @@ typedef struct
     uint32_t supportedPids[MAX_NUM_OF_ECUS][MAX_NUM_OF_SIDS_WITH_PIDS][LIBOBD2_PID_RANGES];
     /* Row = slot of the sid in pidSids: true if the ECU answered its "PIDs supported [01-20]" */
     bool supportedSids[MAX_NUM_OF_ECUS][MAX_NUM_OF_SIDS_WITH_PIDS]; /* TODO(#99): Optimize this to a single char instead of 6 bytes */
+#ifdef LIBOBD2_SPT_KEEP_ALIVE_SERVICE
+    /* Keep-alive handshake (libobd2_keep_alive.c). Each flag has one writer; lastRequestMs is only touched
+     * while holding the line (between setting and clearing a flag), so a 32-bit value is safe on 8-bit MCUs. */
+    volatile uint8_t userBusy;       /* written only by the request path */
+    volatile uint8_t tickBusy;       /* written only by LibOBD2_KeepAliveTick */
+    uint32_t lastRequestMs;          /* when the last request (user or keep-alive) was sent */
+#endif /* LIBOBD2_SPT_KEEP_ALIVE_SERVICE */
 } obd_ctx_t;
 
 /* Unit of a $05 test value (Annex C) */
@@ -103,5 +132,20 @@ obd_status_t LibOBD2_RequestMonitorTests(obd_ctx_t *ctx, uint8_t tid, libobd2_mo
 /* $08: asks the vehicle to run test tid (e.g. $01, evaporative system leak test) with DATA_A..E, and
  * returns the DATA_A..E it answers with. The ECU may stay silent if conditions are not right. */
 obd_status_t LibOBD2_RequestControl(obd_ctx_t *ctx, uint8_t tid, const uint8_t *dataIn, uint8_t *dataOut);
+
+#ifdef LIBOBD2_SPT_KEEP_ALIVE_SERVICE
+/* Keeps the ECU session open: sends the protocol's keep-alive request ($01 00 on ISO 9141) when the line was
+ * idle for LIBOBD2_KEEP_ALIVE_IDLE_MS, returns at once while a request is running, and never waits. pCtx is
+ * the obd_ctx_t.
+ * LibOBD2_Init hands it to the port's start_periodic. A port without start_periodic: call it yourself every
+ * LIBOBD2_KEEP_ALIVE_TICK_MS, always from the same context (main loop, your timer ISR or one task).
+ * When the ECU does not answer, the context is marked not connected: requests return
+ * OBD_ERR_NOT_INITIALIZED and the tick does nothing until LibOBD2_Init connects again. */
+void LibOBD2_KeepAliveTick(void *pCtx);
+
+/* Stops the port's periodic tick (start_periodic), e.g. before the context goes away. LibOBD2_Init stops
+ * and restarts it by itself. */
+obd_status_t LibOBD2_StopKeepAlive(obd_ctx_t *ctx);
+#endif /* LIBOBD2_SPT_KEEP_ALIVE_SERVICE */
 
 #endif /* LIBOBD2_H */

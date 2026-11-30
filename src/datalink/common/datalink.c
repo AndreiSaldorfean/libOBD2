@@ -45,6 +45,18 @@ static dl_recv_response_t recvResponses[NUM_SPT_PROTOCOLS] =
 #endif /* LIBOBD2_SPT_KWP2000 */
 };
 
+#ifdef LIBOBD2_SPT_KEEP_ALIVE_SERVICE
+static dl_keep_alive_t keepAlives[NUM_SPT_PROTOCOLS] =
+{
+#ifdef LIBOBD2_SPT_ISO9141
+    [ISO9141] = ISO9141_KeepAlive,
+#endif /* LIBOBD2_SPT_ISO9141 */
+#ifdef LIBOBD2_SPT_KWP2000
+    [KWP2000] = KWP_KeepAlive,
+#endif /* LIBOBD2_SPT_KWP2000 */
+};
+#endif /* LIBOBD2_SPT_KEEP_ALIVE_SERVICE */
+
 /* ============================================ GLOBAL VARIABLES =========================================== */
 /* ======================================= LOCAL FUNCTION DECLARATIONS ===================================== */
 static obd_status_t DL_ValidateLink(const dataLink_if_t *pDataLink);
@@ -111,6 +123,9 @@ obd_status_t DL_Connect(dataLink_if_t *pDataLink)
     pDataLink->connect       = initProtocols[protocolIdx];
     pDataLink->send_request  = sendRequests[protocolIdx];
     pDataLink->recv_response = recvResponses[protocolIdx];
+#ifdef LIBOBD2_SPT_KEEP_ALIVE_SERVICE
+    pDataLink->keep_alive    = keepAlives[protocolIdx];
+#endif /* LIBOBD2_SPT_KEEP_ALIVE_SERVICE */
 
     status.response = OBD_STATUS_OK;
 exit:
@@ -142,3 +157,18 @@ obd_status_t DL_RecvResponse(dataLink_if_t  *pDataLink, obd_data_t *resp, size_t
 exit:
     return status;
 }
+
+#ifdef LIBOBD2_SPT_KEEP_ALIVE_SERVICE
+obd_status_t DL_KeepAlive(dataLink_if_t *pDataLink)
+{
+    obd_status_t status = DL_ValidateLink(pDataLink);
+    OBD2_ASSERT_OK(status);
+
+    // Not connected yet
+    OBD2_CHECK_NULLPTR(pDataLink->keep_alive);
+
+    status = pDataLink->keep_alive(pDataLink);
+exit:
+    return status;
+}
+#endif /* LIBOBD2_SPT_KEEP_ALIVE_SERVICE */

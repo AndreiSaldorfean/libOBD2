@@ -89,6 +89,25 @@ if(LOGGING STREQUAL "ON")
     target_compile_definitions(${PROJECT_NAME} PRIVATE LOGGING)
 endif()
 
+# Where the Unity output goes (tests/src/test_output.h): auto, stdout, ram or none.
+#   auto: stdout on hosts and on a target with LOGGING=ON (USB console), ram on a target without it
+set(TEST_OUTPUT "auto" CACHE STRING "Unity output of the tests: auto, stdout, ram, none")
+set_property(CACHE TEST_OUTPUT PROPERTY STRINGS auto stdout ram none)
+set(TEST_OUTPUT_BACKEND "${TEST_OUTPUT}")
+if(TEST_OUTPUT_BACKEND STREQUAL "auto")
+    if(PLATFORM MATCHES "^host_" OR LOGGING STREQUAL "ON")
+        set(TEST_OUTPUT_BACKEND "stdout")
+    else()
+        set(TEST_OUTPUT_BACKEND "ram")
+    endif()
+endif()
+if(NOT TEST_OUTPUT_BACKEND MATCHES "^(stdout|ram|none)$")
+    message(FATAL_ERROR "TEST_OUTPUT=${TEST_OUTPUT}: use auto, stdout, ram or none")
+endif()
+string(TOUPPER "${TEST_OUTPUT_BACKEND}" TEST_OUTPUT_BACKEND_UPPER)
+message(STATUS "Test output: ${TEST_OUTPUT_BACKEND} (TEST_OUTPUT=${TEST_OUTPUT})")
+target_compile_definitions(${PROJECT_NAME} PRIVATE UNITY_INCLUDE_CONFIG_H TEST_OUTPUT_${TEST_OUTPUT_BACKEND_UPPER})
+
 if(TEST_USE_ECU)
     # ECU CMake pulls in libOBD2 as a dependency and defines OBD2/OBD2_ECU.
     add_subdirectory(${CMAKE_SOURCE_DIR}/../ecu ${CMAKE_BINARY_DIR}/ecu)
