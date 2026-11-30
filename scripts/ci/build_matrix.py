@@ -32,6 +32,8 @@ OUT = ROOT / "builds" / "ci"
 #   host_serial:  library + obd2_reader example + port conformance tests (built only: they need a car)
 #   stm32f4:      library (FreeRTOS + tracing) + example + tests (flash, ram)
 #   stm32g4:      library (tracing) + example + tests (flash)
+NO_KEEP_ALIVE = "CMAKE_C_FLAGS=-DLIBOBD2_NO_KEEP_ALIVE_SERVICE"
+
 CELLS = {
     "library-host-Debug":             ("library", "host_virtual", "flash", "Debug",   []),
     "library-host-Release":           ("library", "host_virtual", "flash", "Release", []),
@@ -41,6 +43,10 @@ CELLS = {
     "host_serial-example-Release":    ("example", "host_serial",  "flash", "Release", []),
     "host_serial-tests-Debug":        ("tests",   "host_serial",  "flash", "Debug",   []),
     "host_serial-tests-Release":      ("tests",   "host_serial",  "flash", "Release", []),
+    # The keep-alive service left out (LIBOBD2_NO_KEEP_ALIVE_SERVICE, include/libobd2_config.h). Hosts only:
+    # the STM32 toolchain files set CMAKE_C_FLAGS themselves.
+    "host_virtual-tests-no-keep-alive": ("tests", "host_virtual", "flash", "Debug",  [NO_KEEP_ALIVE]),
+    "host_serial-example-no-keep-alive": ("example", "host_serial", "flash", "Debug", [NO_KEEP_ALIVE]),
     "stm32f4-library-rtos-trace":     ("library", "stm32f4",      "flash", "Debug",   ["SPT_FREERTOS=ON", "SPT_TRACING=ON"]),
     "stm32f4-example-flash-Debug":    ("example", "stm32f4",      "flash", "Debug",   []),
     "stm32f4-example-flash-Release":  ("example", "stm32f4",      "flash", "Release", []),
